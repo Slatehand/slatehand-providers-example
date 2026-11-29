@@ -110,6 +110,26 @@ def _emit(value: float, message: str) -> None:
     print(json.dumps({"event": "progress", "value": value, "message": message}), flush=True)
 
 
+def plan_instrumental_score(pipe, style: str, seed: int, on_token) -> tuple[InstrumentalScore, str]:
+    failures: list[str] = []
+    for cot, label in (("full", "和弦谱"), ("melody", "旋律谱")):
+        if cot == "melody":
+            _emit(0.08, f"{failures[-1]}，正在用相同风格和 Seed 重写旋律谱。")
+        draft = pipe.plan(
+            style, INSTRUMENTAL_PLANNING_LYRICS, cot=cot, seed=seed, on_token=on_token
+        )
+        if draft.truncated:
+            failures.append(f"{label}达到写谱上限，尚未写完")
+        elif not draft.abc or not draft.abc.strip():
+            failures.append(f"{label}为空")
+        else:
+            try:
+                return instrumental_score(draft.abc), cot
+            except ValueError as exc:
+                failures.append(f"{label}校验失败（{exc}）")
+    raise RuntimeError(f"YuE2 未能写出可用的纯音乐乐谱。{'；'.join(failures)}。")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--request-file", type=Path, required=True)
@@ -137,22 +157,18 @@ def main() -> int:
         if count % 250:
             return
         if phase == "abc":
-            _emit(0.08, f"正在写内部乐谱：{count} tokens。")
+            _emit(0.08, f"正在写内部乐谱：累计采样 {count} tokens。")
         else:
             _emit(0.15, f"正在生成歌曲：约 {count / CODEC_HZ:.0f} 秒。")
 
     instrumental = not lyrics.strip()
     prepared: InstrumentalScore | None = None
+    planning_cot = "full"
     with pipe:
         _emit(0.05, "正在写内部乐谱。")
         if instrumental:
-            draft = pipe.plan(
-                style, INSTRUMENTAL_PLANNING_LYRICS, cot="full", seed=seed, on_token=on_token
-            )
-            if draft.truncated or not draft.abc:
-                raise RuntimeError("YuE2 写出的乐谱为空或被截断，换一个 seed 重试。")
+            prepared, planning_cot = plan_instrumental_score(pipe, style, seed, on_token)
             _emit(0.1, "正在把人声旋律移到器乐声部。")
-            prepared = instrumental_score(draft.abc)
             lyrics = prepared.lyrics
             plan = pipe.plan(style, lyrics, cot=prepared.cot, seed=seed, abc=prepared.score)
         else:
@@ -167,6 +183,8 @@ def main() -> int:
     soundfile.write(str(root / "output.wav"), audio, 48000, subtype="PCM_16")
     truncated = plan.truncated or semantic.truncated
     note = "，生成长度达到上限被截断" if truncated else ""
+    if planning_cot == "melody":
+        note += "，和弦谱不可用，已改用旋律谱，伴奏由模型生成"
     if prepared is not None and prepared.removed_sections:
         sections = prepared.removed_sections
         note += (

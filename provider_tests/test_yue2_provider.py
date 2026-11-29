@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import io
 import json
+import re
 import sys
 import threading
 import time
@@ -462,7 +463,7 @@ class _FakeSemantic:
 
 class _FakePipeline:
     plans: list[tuple[str, str, dict]] = []
-    draft = _FakePlan((FIXTURES / "model_plan_seed42.abc").read_text(encoding="utf-8"))
+    drafts = (_FakePlan((FIXTURES / "model_plan_seed42.abc").read_text(encoding="utf-8")),)
 
     def __init__(self, *args, **kwargs) -> None:
         del args, kwargs
@@ -476,7 +477,7 @@ class _FakePipeline:
     def plan(self, style, lyrics, **kwargs):
         kwargs.pop("on_token", None)
         self.plans.append((style, lyrics, kwargs))
-        return self.draft if len(self.plans) == 1 and "abc" not in kwargs else _FakePlan(None)
+        return _FakePlan(None) if "abc" in kwargs else self.drafts[len(self.plans) - 1]
 
     def generate_semantic(self, plan, **kwargs):
         return _FakeSemantic()
@@ -488,12 +489,12 @@ class _FakePipeline:
         return [[0.0, 0.0]] * 48000
 
 
-def _run_worker(tmp_path: Path, monkeypatch, lyrics: str, draft=None) -> list[str]:
+def _run_worker(tmp_path: Path, monkeypatch, lyrics: str, drafts=None) -> list[str]:
     import types
 
     _FakePipeline.plans = []
-    if draft is not None:
-        monkeypatch.setattr(_FakePipeline, "draft", draft)
+    if drafts is not None:
+        monkeypatch.setattr(_FakePipeline, "drafts", drafts)
     monkeypatch.setitem(sys.modules, "yue2", types.SimpleNamespace(YuE2Pipeline=_FakePipeline))
     written: list[str] = []
     monkeypatch.setitem(
@@ -540,14 +541,39 @@ def test_worker_without_lyrics_renders_transferred_instrumental_score(
     assert "正在把人声旋律移到器乐声部。" in [event.get("message") for event in events]
 
 
-def test_worker_rejects_truncated_instrumental_plan(tmp_path, monkeypatch) -> None:
-    with pytest.raises(RuntimeError, match="截断"):
-        _run_worker(tmp_path, monkeypatch, "", draft=_FakePlan("X:1", truncated=True))
+@pytest.mark.parametrize(
+    "invalid",
+    [_FakePlan("X:1", truncated=True), _FakePlan(" "), _FakePlan("X:1")],
+    ids=["truncated", "empty", "invalid"],
+)
+def test_worker_replans_invalid_instrumental_score_with_same_input(
+    tmp_path, monkeypatch, capsys, invalid
+) -> None:
+    source = (FIXTURES / "model_plan_seed42.abc").read_text(encoding="utf-8")
+    melody = "\n".join(
+        re.sub(r'"[^"]*"', "", line) if line.endswith("|") else line for line in source.splitlines()
+    )
+    _run_worker(tmp_path, monkeypatch, "", drafts=(invalid, _FakePlan(melody)))
+    first, second, final = _FakePipeline.plans
+    assert first == ("cello", yue2_worker.INSTRUMENTAL_PLANNING_LYRICS, {"cot": "full", "seed": 9})
+    assert second == (first[0], first[1], {"cot": "melody", "seed": 9})
+    assert final[2]["cot"] == "melody" and final[2]["seed"] == 9
+    assert _voices(final[2]["abc"])["Vocal"].notes == []
+    summary = json.loads(capsys.readouterr().out.splitlines()[-1])["text"]
+    assert "和弦谱不可用，已改用旋律谱" in summary
+
+
+def test_worker_reports_errors_when_both_instrumental_plans_fail(tmp_path, monkeypatch) -> None:
+    with pytest.raises(RuntimeError, match="和弦谱达到写谱上限.*旋律谱为空"):
+        _run_worker(
+            tmp_path, monkeypatch, "", drafts=(_FakePlan("X:1", truncated=True), _FakePlan(None))
+        )
+    assert len(_FakePipeline.plans) == 2
 
 
 def test_worker_reports_trimmed_instrumental_sections(tmp_path, monkeypatch, capsys) -> None:
     long_plan = _FakePlan((FIXTURES / "model_plan_seed4243_long.abc").read_text(encoding="utf-8"))
-    _run_worker(tmp_path, monkeypatch, "", draft=long_plan)
+    _run_worker(tmp_path, monkeypatch, "", drafts=(long_plan,))
     final = _FakePipeline.plans[1][2]
     assert _voices(final["abc"])["Vocal"].notes == []
     summary = json.loads(capsys.readouterr().out.splitlines()[-1])["text"]
