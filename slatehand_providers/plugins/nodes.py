@@ -14,8 +14,10 @@ from core.model_providers.boundary import (
     GenerationObservation,
     ModelProviderError,
     ProviderHandle,
+    SpeechSegment,
 )
 from core.model_providers.manifest import Field, Option, PluginManifest, Widget
+from core.model_providers.recipe import RecipeRequest
 from core.model_providers.registry import PluginInstance
 
 DEFAULT_NODE = "windows"
@@ -102,6 +104,12 @@ class NodeRouter:
         return provider
 
 
+class _TimedSpeechNodeRouter(NodeRouter):
+    def execute_timed_recipe(self, request: RecipeRequest) -> tuple[SpeechSegment, ...]:
+        node = dict(request.settings).get("node", self._default_node)
+        return self._provider(node).execute_timed_recipe(request)
+
+
 def manifest_for_nodes(
     manifest: PluginManifest, nodes: tuple[str, ...], *, legacy_node: str = DEFAULT_NODE
 ) -> PluginManifest:
@@ -120,15 +128,20 @@ def route_plugin(
     instances: Mapping[str, PluginInstance], *, legacy_node: str = DEFAULT_NODE
 ) -> PluginInstance:
     first = next(iter(instances.values()))
+    recipes = {}
+    for recipe_id in first.recipes:
+        providers = {node: plugin.recipes[recipe_id] for node, plugin in instances.items()}
+        router = (
+            _TimedSpeechNodeRouter
+            if all(
+                callable(getattr(provider, "execute_timed_recipe", None))
+                for provider in providers.values()
+            )
+            else NodeRouter
+        )
+        recipes[recipe_id] = router(first.manifest.label, providers, legacy_node=legacy_node)
     return replace(
         first,
         manifest=manifest_for_nodes(first.manifest, tuple(instances), legacy_node=legacy_node),
-        recipes={
-            recipe_id: NodeRouter(
-                first.manifest.label,
-                {node: plugin.recipes[recipe_id] for node, plugin in instances.items()},
-                legacy_node=legacy_node,
-            )
-            for recipe_id in first.recipes
-        },
+        recipes=recipes,
     )

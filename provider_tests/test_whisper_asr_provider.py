@@ -14,6 +14,7 @@ from structured_director_fixtures import wav_bytes
 
 from default_model_providers_implement import whisper_runner
 from default_model_providers_implement.server import ModelApiServer
+from slatehand_providers.plugins.nodes import route_plugin
 from slatehand_providers.plugins.whisper_asr import (
     WhisperASRProvider,
     WhisperASRRequest,
@@ -63,9 +64,19 @@ def test_whisper_provider_posts_wav_and_returns_trimmed_text(whisper_stub: str) 
     assert b'name="translate"' in request and b"false" in request
 
 
-def test_whisper_provider_returns_scene_relative_timestamps(whisper_stub: str) -> None:
+@pytest.mark.parametrize("routed", [False, True])
+def test_whisper_provider_returns_scene_relative_timestamps(
+    whisper_stub: str, routed: bool
+) -> None:
     registry = ProviderRegistry()
-    registry.install(plugin_instance(whisper_stub))
+    local = plugin_instance(whisper_stub)
+    registry.install(
+        route_plugin(
+            {"mac": local, "colab": plugin_instance("http://127.0.0.1:0")}, legacy_node="mac"
+        )
+        if routed
+        else local
+    )
     prepared = registry.prepare_recipe(Capability.SPEECH_RECOGNIZE)
     request, _ = prepared.request(
         roles={Role.LANGUAGE: "zh"},
@@ -123,20 +134,21 @@ def test_colab_whisper_uses_authenticated_model_service(tmp_path: Path, monkeypa
                 "POST", f"{endpoint}/whisper/transcriptions", json_body={}
             )
             assert denied.status == 401
-            provider = WhisperASRProvider(
-                endpoint, UrllibTransport({"Authorization": f"Bearer {token}"})
-            )
-            result = provider.transcribe(WhisperASRRequest(audio, "audio/wav", "zh"))
-            assert result.text == "你好，Colab。"
             registry = ProviderRegistry()
+            colab = plugin_instance(endpoint, UrllibTransport({"Authorization": f"Bearer {token}"}))
             registry.install(
-                plugin_instance(endpoint, UrllibTransport({"Authorization": f"Bearer {token}"}))
+                route_plugin(
+                    {"mac": plugin_instance("http://127.0.0.1:0"), "colab": colab},
+                    legacy_node="mac",
+                )
             )
+            registry.update_plugin_settings("whisper_asr", {"node": "colab"})
             prepared = registry.prepare_recipe(Capability.SPEECH_RECOGNIZE)
             request, _ = prepared.request(
                 roles={Role.LANGUAGE: "zh"},
                 media={Role.SOURCE_AUDIO: (MediaInput("audio/wav", audio),)},
             )
+            assert prepared.execute(request).text == "你好，Colab。"
             assert prepared.timed_transcriber()(request) == (SpeechSegment(0.3, 1.2, "你好。"),)
         finally:
             server.shutdown()
