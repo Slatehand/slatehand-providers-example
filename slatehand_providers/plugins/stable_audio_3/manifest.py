@@ -13,6 +13,8 @@ from core.model_providers.manifest import (
     seed_field,
 )
 
+SKILL = "stable-audio-3-prompt-writing"
+
 MANIFEST = PluginManifest(
     plugin_id="stable_audio_3",
     plugin_version=1,
@@ -35,6 +37,7 @@ MANIFEST = PluginManifest(
                 ),
                 seed_field(),
             ),
+            skills=(SKILL,),
         ),
     ),
 )

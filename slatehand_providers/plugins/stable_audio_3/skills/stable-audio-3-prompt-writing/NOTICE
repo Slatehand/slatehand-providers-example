@@ -1,0 +1,14 @@
+stable-audio-3-prompt-writing 改写自 Stable Audio 3 官方 Prompt Guide `docs/guides/prompting.md`：
+https://github.com/Stability-AI/stable-audio-3/blob/4007b6f2987bcb760626c2b4ae3e3541753984e9/docs/guides/prompting.md
+
+Copyright (c) 2026 Stability AI. 上游文档以 MIT License 发布，协议全文见同目录 LICENSE（按上游原样保留）。
+
+Slatehand 的修改：
+- SKILL.md 由 Slatehand 用中文重新编写，保留上游文档中针对 `medium` 模型的通用原则，以及
+  音效与采样（Audio Samples & SFX）、独奏乐器与分轨（Stems & Solo Instruments）、
+  器乐与氛围音乐（Music）三类纯文生音频的写作要素与 AudioSparx 标签；
+- 英文提示词示例取自上游 `docs/guides/prompting.md`，并在 SFX 与 Music 示例前补上了上游推荐的
+  `TrackType: SFX` 与 `TrackType: Music, VocalType: Instrumental` 标签前缀；
+- 删除上游的 Gradio Prompt Assistant 截图、无条件空提示词生成、以及 Init Audio（Audio-to-Audio）、
+  Inpainting 与 Continuation 流程，因为当前 Slatehand Playground 只提交 `prompt`、`duration_seconds` 与 `seed`；
+- 增加 Playground 参数映射、能力边界（固定 `medium` / `steps=8` / `cfg_scale=1.0`、不支持负向提示词）和提交汇报规则。

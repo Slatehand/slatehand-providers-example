@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 from core.model_providers.boundary import GenerationPhase
 from core.model_providers.http import HttpResponse
+from core.model_providers.image_prompt_skill import audio_prompt_guide
+from core.model_providers.manifest import Capability
+from core.model_providers.registry import ProviderRegistry
 
 from default_model_providers_implement.request_builders import prepare_stable_audio_3
 from default_model_providers_implement.stable_audio_3_worker import load_request
 from default_model_providers_implement.strict_json import RequestError
 from default_model_providers_implement.task_store import TaskRecord
-from slatehand_providers.plugins.stable_audio_3 import StableAudio3Provider
+from slatehand_providers.plugins.moss_soundeffect.plugin import plugin_instance as moss_plugin
+from slatehand_providers.plugins.nodes import route_plugin
+from slatehand_providers.plugins.stable_audio_3 import MANIFEST, StableAudio3Provider
 from slatehand_providers.plugins.stable_audio_3 import StableAudio3Request as TextToAudioRequest
+from slatehand_providers.plugins.stable_audio_3.plugin import plugin_instance
 
 
 class _Transport:
@@ -81,3 +88,43 @@ def test_prepare_writes_closed_request(tmp_path: Path) -> None:
 def test_prepare_rejects_unknown_field() -> None:
     with pytest.raises(RequestError, match="未知字段"):
         prepare_stable_audio_3({"prompt": "雨声", "duration_seconds": 12, "seed": 3, "steps": 8})
+
+
+def test_playground_audio_guide_delivers_stable_audio_prompt_skill() -> None:
+    [recipe] = MANIFEST.recipes
+    assert recipe.skills == ("stable-audio-3-prompt-writing",)
+
+    registry = ProviderRegistry()
+    registry.install(
+        route_plugin(
+            {
+                "windows": plugin_instance("http://windows:8791"),
+                "colab": plugin_instance("http://127.0.0.1:18791"),
+            }
+        )
+    )
+    registry.install(moss_plugin("http://windows:8791"))
+
+    guide = audio_prompt_guide(registry)
+    assert guide["recipe_id"] == "stable_audio_3.generate"
+    [skill] = guide["plugin_skills"]
+    assert skill["name"] == "stable-audio-3-prompt-writing"
+    [resource] = skill["resources"]
+    assert resource["name"] == "SKILL.md"
+    assert resource["sha256"] == hashlib.sha256(resource["text"].encode()).hexdigest()
+    for phrase in (
+        "name: stable-audio-3-prompt-writing",
+        "TrackType: SFX",
+        "TrackType: Instrument",
+        "TrackType: Music, VocalType: Instrumental",
+        "negative_prompt",
+        "init_audio",
+        "inpaint_audio",
+    ):
+        assert phrase in resource["text"]
+
+    registry.bind(Capability.AUDIO_GENERATE.value, "moss_soundeffect")
+    assert audio_prompt_guide(registry) == {
+        "recipe_id": "moss_soundeffect.generate",
+        "plugin_skills": [],
+    }

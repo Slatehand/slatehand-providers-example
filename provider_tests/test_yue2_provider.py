@@ -325,10 +325,11 @@ def test_playground_music_guide_delivers_yue2_skill_separately_from_effects() ->
     registry = ProviderRegistry()
     registry.install(stable_audio_plugin("http://w"))
     registry.install(plugin_instance("http://w"))
-    assert audio_prompt_guide(registry) == {
-        "recipe_id": "stable_audio_3.generate",
-        "plugin_skills": [],
-    }
+    effects_guide = audio_prompt_guide(registry)
+    assert effects_guide["recipe_id"] == "stable_audio_3.generate"
+    assert [skill["name"] for skill in effects_guide["plugin_skills"]] == [
+        "stable-audio-3-prompt-writing"
+    ]
     guide = audio_prompt_guide(registry, Capability.AUDIO_MUSIC)
     assert guide["recipe_id"] == "yue2.generate"
     [skill] = guide["plugin_skills"]

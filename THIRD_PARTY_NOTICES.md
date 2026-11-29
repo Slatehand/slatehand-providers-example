@@ -88,6 +88,15 @@ Slatehand 独立编写的适配层将参考图写作规则统一到全局 `slate
 逐图说明用途、正文显式引用插件标签、引用说明不含文件名；Qwen 专用层保留 `<imageN>`、单图“图片”与画幅约定。
 上述调整不修改两个上游模板原文或许可证。
 
+## Stable Audio 3 官方 Prompt Guide
+
+- 上游仓库：https://github.com/Stability-AI/stable-audio-3（`docs/guides/prompting.md`）
+- 固定版本：`4007b6f2987bcb760626c2b4ae3e3541753984e9`
+- 上游许可证：MIT License，Copyright (c) 2026 Stability AI（全文见本仓库路径下的 `LICENSE`）
+- 本仓库路径：`slatehand_providers/plugins/stable_audio_3/skills/stable-audio-3-prompt-writing/`
+
+`SKILL.md` 由 Slatehand 用中文改写：保留针对 `medium` 模型的通用原则，以及音效/采样、独奏乐器/分轨、器乐与氛围音乐的写作要素、AudioSparx 标签与英文示例；删除 Playground 未暴露的 Gradio 界面、无条件空提示词、Audio-to-Audio、Inpainting 与 Continuation 流程，补充 Playground 参数映射、能力边界与提交汇报规则。逐项修改说明见同目录 `NOTICE`。
+
 ## Colab 额外运行时
 
 - IndexTTS2.5：https://github.com/index-tts/index-tts 与 https://huggingface.co/IndexTeam/IndexTTS-2.5 。
