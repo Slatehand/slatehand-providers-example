@@ -23,8 +23,8 @@ MANIFEST = PluginManifest(
     recipes=(
         Recipe(
             "yue2.generate",
-            Capability.AUDIO_GENERATE,
-            "歌曲生成",
+            Capability.AUDIO_MUSIC,
+            "文字生成音乐",
             params=(
                 prompt_field(STYLE_MAX_LENGTH, "风格描述"),
                 Field(

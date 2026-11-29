@@ -1026,6 +1026,17 @@ def test_playground_provider_requests(golden_server: GoldenHttpServer) -> None:
             "seed": 61,
         },
     )
+    server.golden.registry.bind("audio.generate", "moss_soundeffect")
+    playground.run(
+        "audio.generate.moss",
+        "moss_soundeffect.generate",
+        {"prompt": "雨点落在铁皮屋檐上", "duration_seconds": 7.5, "seed": 62},
+    )
+    playground.run(
+        "audio.music",
+        "yue2.generate",
+        {"prompt": "Acoustic folk", "lyrics": "[Verse]\nRain on the window", "seed": 63},
+    )
 
     server.golden.plugins["seedvr2"].fail_next()
     failed = playground.run(

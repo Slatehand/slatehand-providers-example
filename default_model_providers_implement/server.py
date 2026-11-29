@@ -27,6 +27,7 @@ from .request_builders import (
     prepare_hunyuan_foley,
     prepare_indextts2,
     prepare_mock,
+    prepare_moss_soundeffect,
     prepare_qwen_image,
     prepare_seedvr2_7b_sharp_fp8,
     prepare_stable_audio_3,
@@ -45,6 +46,7 @@ from .runners import (
     demucs_audio_separation_runner,
     hunyuan_foley_runner,
     mock_runner,
+    moss_soundeffect_runner,
     stable_audio_3_runner,
     yue2_runner,
 )
@@ -97,6 +99,7 @@ class ModelApiServer(ThreadingHTTPServer):
             "seedvr2_7b_sharp_fp8",
             "demucs_audio_separation",
             "stable_audio_3",
+            "moss_soundeffect",
             "yue2",
             "hunyuan_foley",
             "qwen_image",
@@ -124,6 +127,7 @@ class ModelApiServer(ThreadingHTTPServer):
             "seedvr2_7b_sharp_fp8": seedvr2_runtime,
             "demucs_audio_separation": demucs_audio_separation_runner,
             "stable_audio_3": stable_audio_3_runner,
+            "moss_soundeffect": moss_soundeffect_runner,
             "yue2": yue2_runner,
             "hunyuan_foley": hunyuan_foley_runner,
             "qwen_image": qwen_image_runtime,
@@ -289,6 +293,13 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                 )
                 self._json(202, {"generation_id": record.task_id})
                 return
+            if path == "/moss-soundeffect/generations":
+                self._require_enabled("moss_soundeffect")
+                record = self.server.manager.submit(
+                    "moss_soundeffect", prepare_moss_soundeffect(self._read_json())
+                )
+                self._json(202, {"generation_id": record.task_id})
+                return
             if path == "/hunyuan-foley/generations":
                 self._require_enabled("hunyuan_foley")
                 record = self.server.manager.submit(
@@ -380,6 +391,13 @@ class ModelApiHandler(BaseHTTPRequestHandler):
         )
         if task_id:
             self._cancel(task_id, "stable_audio_3")
+            return
+        task_id = _match(
+            urlsplit(self.path).path,
+            r"/moss-soundeffect/generations/([0-9a-f]{32})/abort",
+        )
+        if task_id:
+            self._cancel(task_id, "moss_soundeffect")
             return
         task_id = _match(
             urlsplit(self.path).path, r"/hunyuan-foley/generations/([0-9a-f]{32})/abort"
@@ -555,6 +573,11 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                 self._text_to_audio_status,
             ),
             (
+                r"/moss-soundeffect/generations/([0-9a-f]{32})",
+                "moss_soundeffect",
+                self._text_to_audio_status,
+            ),
+            (
                 r"/hunyuan-foley/generations/([0-9a-f]{32})",
                 "hunyuan_foley",
                 self._text_to_audio_status,
@@ -614,6 +637,10 @@ class ModelApiHandler(BaseHTTPRequestHandler):
             (
                 r"/stable-audio-3/generations/([0-9a-f]{32})/audio/([0-9a-f]{32})",
                 "stable_audio_3",
+            ),
+            (
+                r"/moss-soundeffect/generations/([0-9a-f]{32})/audio/([0-9a-f]{32})",
+                "moss_soundeffect",
             ),
             (
                 r"/hunyuan-foley/generations/([0-9a-f]{32})/audio/([0-9a-f]{32})",
@@ -999,7 +1026,7 @@ def build_parser() -> argparse.ArgumentParser:
             "逗号分隔的显式服务集合：mock,codex_image_generate,codex_image_edit,"
             "agy_image_generate,agy_image_edit,h3_fl2va,h3_ref2va,"
             "seedvr2_7b_sharp_fp8,demucs_audio_separation,breeze_tts_2,indextts2,stable_audio_3,"
-            "yue2,qwen_image,hunyuan_foley"
+            "yue2,qwen_image,hunyuan_foley,moss_soundeffect"
         ),
     )
     parser.add_argument("--resource-name")
@@ -1093,6 +1120,7 @@ def main(argv: list[str] | None = None) -> int:
         "seedvr2_7b_sharp_fp8",
         "demucs_audio_separation",
         "stable_audio_3",
+        "moss_soundeffect",
         "yue2",
         "hunyuan_foley",
         "qwen_image",

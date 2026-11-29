@@ -30,7 +30,9 @@
     `prompt_contract.py`、`prompt_codec.py`、`prompt_payload.py`、`prompt_context.py` 负责插件专业格式（`context.shots` 按 Segment 覆盖顺序写入段内切镜软约束），`skills/h3-prompt-writing/` 随插件发布，经 `prompt_skills` 由 `video_prompt` 契约交付。`prompt_lint.py` 是插件的 `prompt_linter`，按官方结构检查对白唯一位置、对白标签、说话者、段落与引用，结果只作工作集软提示。
   - `seedvr2_7b_sharp_fp8/`：SeedVR2 视频超分。
   - `demucs_audio/`：Demucs 人声/背景分离。
-  - `stable_audio_3/`：Stable Audio 3 Medium 文生音频，目前只供 Playground。
+  - `stable_audio_3/`：Stable Audio 3 Medium 文字生成音效，目前只供 Playground。
+  - `moss_soundeffect/`：MOSS-SoundEffect v2.0 文字生成音效，只供 Playground。
+  - `sound_effect_http.py`：Stable Audio 3 与 MOSS 共用的异步 HTTP 调用。
   - `hunyuan_foley/`：HunyuanVideo-Foley XXL 视频音效，只供 Playground。
   - `yue2/`：YuE2-3B 风格描述 + 歌词生成整首歌，只供 Playground；`skills/yue2-song-writing/` 是改写自官方的写作 Skill，经 Playground `audio_prompt` 交付。
   - `mock/`：测试用 mock 生成。
@@ -59,6 +61,7 @@
 - `codex_worker.py`、`agy_worker.py`：Codex / AGY 图片 worker（Mac）。
 - `demucs_audio_worker.py`：音轨分离（Mac）。
 - `stable_audio_3_worker.py`：Stable Audio 3 Medium 一次性生成（Windows 经 WSL、Colab 直接运行）。
+- `moss_soundeffect_worker.py`：MOSS-SoundEffect v2.0 文字生成音效（Windows 经 WSL、Colab 直接运行）。
 - `hunyuan_foley_worker.py`：HunyuanVideo-Foley XXL 一次性推理，Windows 经 WSL、Colab 直接运行。
 - `yue2_worker.py`：YuE2-3B 一次性歌曲生成（Windows 经 WSL、Colab 直接运行）；歌词为空时先把乐谱人声旋律移到器乐声部，并把超长乐谱按整段收到 300 秒内。
 - `yue2_instrumental/`：YuE2 官方纯音乐转谱脚本（MIT，原样，不参与 ruff）。

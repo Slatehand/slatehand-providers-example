@@ -44,7 +44,7 @@ Windows 默认启动还要求 Mac 侧持有一个短期控制租约：由人手�
 3. 注册 `Slatehand Default Model Providers` S4U 开机任务；
 4. 失败时最多每分钟重启一次，共三次；
 5. 仅把当前固定图使用的六个 H3 权重文件加入 Defender 排除，并在卸载时只撤销本脚本实际新增的条目；
-6. 启动 `mock,h3_fl2va,h3_ref2va,breeze_tts_2,indextts2,seedvr2_7b_sharp_fp8,stable_audio_3,yue2,qwen_image`，不启动 Codex 图片生成或编辑；Breeze 不注册独立计划任务，由 `exclusive_gpu` runtime 按需加载并在切换到 H3 等模型族前释放。`stable_audio_3` 与 `yue2` 与它们共用这一张卡，每个任务在 WSL 里一次性生成后退出。
+6. 启动 `mock,h3_fl2va,h3_ref2va,breeze_tts_2,indextts2,seedvr2_7b_sharp_fp8,stable_audio_3,yue2,qwen_image,hunyuan_foley,moss_soundeffect`，不启动 Codex 图片生成或编辑；Breeze 不注册独立计划任务，由 `exclusive_gpu` runtime 按需加载并在切换到 H3 等模型族前释放。`stable_audio_3` 与 `yue2` 与它们共用这一张卡，每个任务在 WSL 里一次性生成后退出。
 
 服务在状态目录维护 `service.pid`。安装或卸载只会在该 PID 的 Windows 命令行确认包含 Slatehand 模型
 服务模块后终止进程，避免计划任务停止 PowerShell 后遗留旧 Python 子进程，也避免误杀无关进程。
@@ -207,6 +207,13 @@ Core 控制租约释放或服务关闭时，由同一个 `exclusive_gpu` 调度�
 当前 runtime 使用 Apache-2.0 的 [itontonpi/seedvr2](https://github.com/itontonpi/seedvr2) 作为外部部署依赖；
 Sharp FP8 与 VAE 优先从 [ModelScope 镜像](https://www.modelscope.cn/models/numz/SeedVR2_comfyUI) 下载，不把
 第三方代码或权重提交到本仓库。
+
+### MOSS-SoundEffect v2.0 Runtime
+
+`/moss-soundeffect/generations` 接受音效描述、0.1–30 秒时长与 63 位 seed，以 0.1 秒为单位输出
+48 kHz 单声道 PCM16 WAV。任务在 `exclusive_gpu` 内启动独立 worker，使用本地权重、BF16 和固定 100 步。
+Windows 默认从 WSL 用户家目录下的 `ai/moss-soundeffect-v2.0` 读取模型与 Python 环境。
+Colab 从固定 Hugging Face revision 下载权重，并在转入 H3 可选权重阶段前校验 SHA-256。
 
 ### HunyuanVideo-Foley XXL Runtime
 

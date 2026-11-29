@@ -21,9 +21,9 @@ MANIFEST = PluginManifest(
         Recipe(
             "stable_audio_3.generate",
             Capability.AUDIO_GENERATE,
-            "文生音频",
+            "文字生成音效",
             params=(
-                prompt_field(1_000, "音乐或音效描述"),
+                prompt_field(1_000, "音效描述"),
                 Field(
                     "duration_seconds",
                     Widget.NUMBER,

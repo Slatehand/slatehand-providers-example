@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Colab VM 安装。前台准备 H3 Turbo 和共用权重，随即可启动服务。
 # 后台先准备其它能力，最后才下载 H3 Hybrid V2 与官方 Pruned BF16。
-# 权重全部来自固定 commit 的 Hugging Face 仓库（DaSiWa 用与 Civitai 发布 SHA256 一致的转存），由
+# 权重来自官方仓库或经哈希校验的镜像（DaSiWa 用与 Civitai 发布 SHA256 一致的转存），由
 # fetch_progress.py 多连接分块下载到本地盘，完整下载并核对大小后才链接进 ComfyUI models，服务不会读到半截
 # 文件；尚未下载完的模型被调用时任务直接失败并提示稍后重试。不需要 Google Drive。本地盘缓存随 VM 回收。
 set -euo pipefail
@@ -15,7 +15,7 @@ BACKGROUND_PID=$STATE/setup-background.pid
 BACKGROUND_LOG=$STATE/setup-background.log
 READY=$STATE/model-ready
 COLAB_DIR=$(cd "$(dirname "$0")" && pwd)
-SETUP_VERSION=$(sha256sum "$0" "$COLAB_DIR/setup_models.sh" | sha256sum | cut -d' ' -f1)
+SETUP_VERSION=$(sha256sum "$0" "$COLAB_DIR/setup_models.sh" "$COLAB_DIR/moss_soundeffect_weights.txt" | sha256sum | cut -d' ' -f1)
 # shellcheck source=setup_models.sh
 source "$COLAB_DIR/setup_models.sh"
 mkdir -p "$CACHE" "$READY"
@@ -54,16 +54,16 @@ stage_all() {
     if ! complete "$cached" "$size"; then
       mkdir -p "$(dirname "$cached")"
       if [ "$size" -lt 67108864 ]; then
-        curl --fail --silent --show-error --location --retry 3 -o "$cached.part" "$url"
+        curl --fail --silent --show-error --location --retry 3 -o "$cached.part" "$url" || return 1
       else
-        python3 "$FETCH" "$url" "$cached.part" --size "$size" --label "$label" --done "$done" --total "$total"
+        python3 "$FETCH" "$url" "$cached.part" --size "$size" --label "$label" --done "$done" --total "$total" || return 1
       fi
       if ! complete "$cached.part" "$size"; then
         echo "${label}：${cached##*/} 下载大小不符。" >&2
         rm -f "$cached.part"
         return 1
       fi
-      mv "$cached.part" "$cached"
+      mv "$cached.part" "$cached" || return 1
       done=$((done + size))
     fi
     if [ -n "$link" ]; then
@@ -180,7 +180,7 @@ background() {
   rm -f "$READY/background"
   echo "$(date +%T) ===== 后台准备开始"
   command -v uv >/dev/null || python3 -m pip install -q uv
-  for model in breeze qwen_image seedvr2 indextts2 yue2 demucs whisper hunyuan_foley stable_audio_3; do
+  for model in breeze qwen_image seedvr2 indextts2 yue2 demucs whisper hunyuan_foley stable_audio_3 moss_soundeffect; do
     prepare_stage "$model" || failed+=("$model")
   done
   if [ "${#failed[@]}" -gt 0 ]; then
@@ -210,7 +210,7 @@ case "${1:-}" in
   --ensure-background) ensure_background ;;
   --stage)
     case "${2:-}" in
-      breeze|qwen_image|seedvr2|indextts2|yue2|demucs|whisper|hunyuan_foley|stable_audio_3|h3_hybrid|h3_bf16)
+      breeze|qwen_image|seedvr2|indextts2|yue2|demucs|whisper|hunyuan_foley|stable_audio_3|moss_soundeffect|h3_hybrid|h3_bf16)
         "$2" ;;
       *) echo "未知安装阶段。" >&2; exit 2 ;;
     esac

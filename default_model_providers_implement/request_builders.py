@@ -340,16 +340,25 @@ def prepare_h3_ref2va(payload: Any):
 
 
 def prepare_stable_audio_3(payload: Any):
-    """校验文生音频请求。步数和精度由 runtime 固定。"""
+    return _prepare_sound_effect(payload, "stable_audio_3_request_v1", minimum=1, maximum=380)
 
+
+def prepare_moss_soundeffect(payload: Any):
+    return _prepare_sound_effect(payload, "moss_soundeffect_request_v1", minimum=0.1, maximum=30)
+
+
+def _prepare_sound_effect(payload: Any, schema: str, *, minimum: float, maximum: float):
+    """校验文本、时长和 seed。推理步数与精度由各 runtime 固定。"""
     data = object_fields(payload, required={"prompt", "duration_seconds", "seed"})
     prompt = string(data["prompt"], "prompt", maximum=1000).strip()
     if not prompt:
         raise RequestError("prompt 不是合法字符串。")
-    duration = number(data["duration_seconds"], "duration_seconds", minimum=1, maximum=380)
+    duration = number(
+        data["duration_seconds"], "duration_seconds", minimum=minimum, maximum=maximum
+    )
     seed = integer(data["seed"], "seed", minimum=0, maximum=2**63 - 1)
     request = {
-        "schema": "stable_audio_3_request_v1",
+        "schema": schema,
         "prompt": prompt,
         "duration_seconds": duration,
         "seed": seed,

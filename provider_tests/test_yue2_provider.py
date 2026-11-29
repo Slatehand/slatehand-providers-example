@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
@@ -7,6 +8,7 @@ import sys
 import threading
 import time
 import wave
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,10 @@ from core.model_providers.image_prompt_skill import audio_prompt_guide
 from core.model_providers.manifest import Capability
 from core.model_providers.recipe import build_recipe_request
 from core.model_providers.registry import ProviderRegistry
+from core.model_providers.settings import ProviderSettingsStore
+from core.playground.models import RunPhase
+from core.playground.service import PlaygroundService
+from core.playground.store import PlaygroundStore
 from core.structured_director.reads.professional_worksets import workset_read
 
 from default_model_providers_implement import runners, yue2_worker
@@ -26,6 +32,7 @@ from default_model_providers_implement.resource_manager import RunResult
 from default_model_providers_implement.strict_json import RequestError
 from default_model_providers_implement.task_store import TaskRecord
 from default_model_providers_implement.yue2_worker import load_request
+from slatehand_providers.plugins.moss_soundeffect.plugin import plugin_instance as moss_plugin
 from slatehand_providers.plugins.stable_audio_3.plugin import plugin_instance as stable_audio_plugin
 from slatehand_providers.plugins.yue2 import MANIFEST, YuE2Provider, YuE2Request
 from slatehand_providers.plugins.yue2.plugin import plugin_instance
@@ -77,7 +84,7 @@ def test_plugin_instance_identity_and_playground_only_capability() -> None:
     assert instance.manifest.plugin_id == "yue2"
     [recipe] = MANIFEST.recipes
     assert recipe.id == "yue2.generate"
-    assert recipe.capability is Capability.AUDIO_GENERATE
+    assert recipe.capability is Capability.AUDIO_MUSIC
     assert [field.key for field in recipe.params] == ["prompt", "lyrics", "seed"]
     assert recipe.slots == ()
 
@@ -313,7 +320,7 @@ def test_service_routes_generation_end_to_end(tmp_path: Path, monkeypatch) -> No
         thread.join(5)
 
 
-def test_playground_audio_guide_delivers_skill_only_when_yue2_is_bound() -> None:
+def test_playground_music_guide_delivers_yue2_skill_separately_from_effects() -> None:
     registry = ProviderRegistry()
     registry.install(stable_audio_plugin("http://w"))
     registry.install(plugin_instance("http://w"))
@@ -321,8 +328,7 @@ def test_playground_audio_guide_delivers_skill_only_when_yue2_is_bound() -> None
         "recipe_id": "stable_audio_3.generate",
         "plugin_skills": [],
     }
-    registry.bind(Capability.AUDIO_GENERATE.value, "yue2")
-    guide = audio_prompt_guide(registry)
+    guide = audio_prompt_guide(registry, Capability.AUDIO_MUSIC)
     assert guide["recipe_id"] == "yue2.generate"
     [skill] = guide["plugin_skills"]
     assert skill["name"] == "yue2-song-writing"
@@ -333,15 +339,14 @@ def test_playground_audio_guide_delivers_skill_only_when_yue2_is_bound() -> None
     assert audio_prompt_guide(None) == {"recipe_id": None, "plugin_skills": []}
 
 
-def test_project_song_prompt_contract_carries_bound_audio_plugin_skill_without_workset() -> None:
+def test_project_song_prompt_contract_carries_music_plugin_skill_without_workset() -> None:
     registry = ProviderRegistry()
     registry.install(stable_audio_plugin("http://w"))
-    registry.install(plugin_instance("http://w"))
     unbound = read_contract("song_prompt", provider_catalog=registry)
     assert [item["name"] for item in unbound["resources"]] == ["SKILL.md"]
     assert unbound["output_schema_source"] is None
     assert "Playground" in unbound["resources"][0]["text"]
-    registry.bind(Capability.AUDIO_GENERATE.value, "yue2")
+    registry.install(plugin_instance("http://w"))
     bound = read_contract("song_prompt", provider_catalog=registry)
     assert [item["name"] for item in bound["resources"]] == [
         "SKILL.md",
@@ -350,6 +355,45 @@ def test_project_song_prompt_contract_carries_bound_audio_plugin_skill_without_w
     assert "name: yue2-song-writing" in bound["resources"][1]["text"]
     with pytest.raises(ValueError, match="只有契约"):
         workset_read(None, {"capability": "song_prompt", "scope": {}})
+
+
+def test_split_retains_saved_yue2_binding_and_observes_and_retries_old_run(tmp_path) -> None:
+    transport = _Transport(
+        {"stage": "failed", "progress": 0.5, "message": "生成失败。", "retryable": True}
+    )
+    current = plugin_instance("http://windows:8791", transport)
+    old_recipe = replace(MANIFEST.recipe("yue2.generate"), capability=Capability.AUDIO_GENERATE)
+    old = replace(current, manifest=replace(MANIFEST, recipes=(old_recipe,)))
+    settings_file = tmp_path / "providers.json"
+    old_registry = ProviderRegistry(ProviderSettingsStore(settings_file))
+    old_registry.install(old)
+    old_registry.bind(Capability.AUDIO_GENERATE.value, "yue2")
+    store = PlaygroundStore(tmp_path / "playground")
+
+    async def exercise():
+        run = await PlaygroundService(store, old_registry).submit_run(
+            "yue2.generate", {"prompt": "folk", "lyrics": "", "seed": 7}, note=None
+        )
+        registry = ProviderRegistry(ProviderSettingsStore(settings_file))
+        registry.install(stable_audio_plugin("http://windows:8791"))
+        registry.install(moss_plugin("http://windows:8791"))
+        registry.install(current)
+        service = PlaygroundService(store, registry)
+        specs = service.capability_specs()
+        assert specs["stable_audio_3.generate"].label == "文字生成音效"
+        assert specs["yue2.generate"].label == "文字生成音乐"
+        assert (await service.refresh_run(run.id)).phase is RunPhase.FAILED
+        retry = await service.retry_run(run.id)
+        assert retry.retry_of == run.id
+        assert retry.recipe.capability is Capability.AUDIO_MUSIC
+
+        registry.bind(Capability.AUDIO_GENERATE.value, "moss_soundeffect")
+        specs = service.capability_specs()
+        assert "stable_audio_3.generate" not in specs
+        assert specs["moss_soundeffect.generate"].label == "文字生成音效"
+        assert specs["yue2.generate"].label == "文字生成音乐"
+
+    asyncio.run(exercise())
 
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "yue2"

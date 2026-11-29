@@ -2,7 +2,7 @@
 
 部署配置来自 Provider 目录下的 ``provider.local.env`` 与 ``var/secrets/``（见 ``deployment``）。
 安装顺序决定未显式绑定时的默认实现：Codex 先于 AGY 与 Qwen Image（生图/改图），
-Stable Audio 3 先于 YuE2（文生音频），Breeze 先于 IndexTTS2.5（声音克隆）。
+Stable Audio 3 先于 MOSS-SoundEffect（文字生成音效），Breeze 先于 IndexTTS2.5（声音克隆）。
 随 Core 启停的服务依次为：Colab 隧道、Mac LaunchAgent、Whisper。Windows 与 Colab 节点的启停
 （以及 Windows 的活性心跳）由 scripts/windows_node.sh / colab_node.sh 手动管理，Core 只连接。
 支持多个节点的插件由「运行节点」设置选择新提交的目标。
@@ -22,6 +22,9 @@ from slatehand_providers.plugins.demucs_audio.plugin import plugin_instance as d
 from slatehand_providers.plugins.hunyuan_foley.plugin import plugin_instance as hunyuan_foley_plugin
 from slatehand_providers.plugins.indextts2.plugin import plugin_instance as indextts2_plugin
 from slatehand_providers.plugins.minimax_h3.plugin import plugin_instance as minimax_h3_plugin
+from slatehand_providers.plugins.moss_soundeffect.plugin import (
+    plugin_instance as moss_soundeffect_plugin,
+)
 from slatehand_providers.plugins.nodes import route_plugin
 from slatehand_providers.plugins.qwen_image.plugin import plugin_instance as qwen_image_plugin
 from slatehand_providers.plugins.seedvr2_7b_sharp_fp8.plugin import (
@@ -95,6 +98,7 @@ def build_bundle(deployment: Deployment, context: BundleContext) -> ProviderBund
             ),
             with_colab(seedvr2_plugin, endpoint, authorized),
             with_colab(stable_audio_3_plugin, endpoint, authorized),
+            with_colab(moss_soundeffect_plugin, endpoint, authorized),
             with_colab(yue2_plugin, endpoint, authorized),
             with_colab(hunyuan_foley_plugin, endpoint, authorized),
             with_colab(qwen_image_plugin, endpoint, authorized),

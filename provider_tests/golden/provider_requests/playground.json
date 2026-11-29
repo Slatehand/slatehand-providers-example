@@ -548,6 +548,28 @@
   },
   {
     "body": {
+      "duration_seconds": 7.5,
+      "prompt": "雨点落在铁皮屋檐上",
+      "seed": 62
+    },
+    "method": "POST",
+    "path": "/moss-soundeffect/generations",
+    "plugin": "moss_soundeffect",
+    "step": "audio.generate.moss"
+  },
+  {
+    "body": {
+      "lyrics": "[Verse]\nRain on the window",
+      "seed": 63,
+      "style": "Acoustic folk"
+    },
+    "method": "POST",
+    "path": "/yue2/generations",
+    "plugin": "yue2",
+    "step": "audio.music"
+  },
+  {
+    "body": {
       "max_long_side": 2560,
       "seed": 52,
       "source_video": {

@@ -42,6 +42,9 @@ from slatehand_providers.plugins.minimax_h3 import MANIFEST as H3_MANIFEST
 from slatehand_providers.plugins.minimax_h3 import render_settings as render_h3
 from slatehand_providers.plugins.minimax_h3.plugin import plugin_instance as minimax_h3_plugin
 from slatehand_providers.plugins.minimax_h3.render import H3RenderSettings
+from slatehand_providers.plugins.moss_soundeffect.plugin import (
+    plugin_instance as moss_soundeffect_plugin,
+)
 from slatehand_providers.plugins.seedvr2_7b_sharp_fp8.plugin import (
     plugin_instance as seedvr2_plugin,
 )
@@ -49,6 +52,7 @@ from slatehand_providers.plugins.stable_audio_3.plugin import (
     plugin_instance as stable_audio_3_plugin,
 )
 from slatehand_providers.plugins.whisper_asr.plugin import plugin_instance as whisper_asr_plugin
+from slatehand_providers.plugins.yue2.plugin import plugin_instance as yue2_plugin
 
 GOLDEN_DIRECTORY = Path(__file__).parent / "golden" / "provider_requests"
 UPDATE_ENV = "SLATEHAND_UPDATE_GOLDEN"
@@ -147,6 +151,8 @@ _SUBMIT_REPLIES: dict[str, Callable[[str], dict[str, Any]]] = {
     "seedvr2": lambda token: {"job_token": token, "queue_position": 0},
     "demucs": lambda token: {"separation_id": token},
     "stable_audio": lambda token: {"generation_id": token},
+    "moss_soundeffect": lambda token: {"generation_id": token},
+    "yue2": lambda token: {"generation_id": token},
 }
 
 
@@ -533,6 +539,8 @@ def golden_providers(spool_directory: Path) -> GoldenProviders:
     )
     install("seedvr2", lambda t: seedvr2_plugin(ENDPOINT, t), _same_length_video("source_video"))
     install("stable_audio", lambda t: stable_audio_3_plugin(ENDPOINT, t), _generated_audio)
+    install("moss_soundeffect", lambda t: moss_soundeffect_plugin(ENDPOINT, t), _generated_audio)
+    install("yue2", lambda t: yue2_plugin(ENDPOINT, t), _generated_audio)
     whisper = whisper_asr_plugin(ENDPOINT)
     ((recipe, real_whisper),) = whisper.recipes.items()
     registry.install(

@@ -1,6 +1,6 @@
 ---
 name: yue2-song-writing
-description: 当前 Playground 文生音频（audio.generate）绑定 YuE2-3B（yue2 插件）时，为 yue2.generate 编写风格描述与分段歌词，生成带人声与伴奏的整首歌或纯音乐。
+description: 当前 Playground 文字生成音乐（audio.music）绑定 YuE2-3B（yue2 插件）时，为 yue2.generate 编写风格描述与分段歌词，生成带人声与伴奏的整首歌或纯音乐。
 ---
 
 # YuE2 Song Writing

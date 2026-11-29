@@ -112,6 +112,27 @@ PY
   HF_HUB_OFFLINE=1 "$venv/bin/python" -c 'from stable_audio_3 import StableAudioModel'
 }
 
+moss_soundeffect() {
+  local root=/content/MOSS-TTS venv=/content/moss-soundeffect-venv
+  local model=$CACHE/MOSS-SoundEffect-v2.0
+  local revision=6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0
+  local hf=$HF/OpenMOSS-Team/MOSS-SoundEffect-v2.0/resolve/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d
+  local entries=() checks=() path size hash
+  while IFS='|' read -r path size hash; do
+    if complete "$model/$path" "$size" && ! printf '%s  %s\n' "$hash" "$model/$path" | sha256sum --status -c -; then
+      rm -f "$model/$path"
+    fi
+    entries+=("$model/$path|$hf/$path|$size|")
+    checks+=("$hash  $model/$path")
+  done < "$COLAB_DIR/moss_soundeffect_weights.txt"
+  stage_all "MOSS-SoundEffect Hugging Face" "${entries[@]}"
+  printf '%s\n' "${checks[@]}" | sha256sum -c -
+  checkout https://github.com/OpenMOSS/MOSS-TTS.git "$root" "$revision"
+  cuda_env "$venv" 3.12 2.9.0 torchvision==0.24.0 torchaudio==2.9.0
+  uv pip install -q --python "$venv/bin/python" "$root/moss_soundeffect_v2" 'torchcodec==0.8.0'
+  TORCHDYNAMO_DISABLE=1 HF_HUB_OFFLINE=1 "$venv/bin/python" -c 'import torch; from moss_soundeffect_v2 import MossSoundEffectPipeline; assert torch.cuda.is_bf16_supported()'
+}
+
 demucs() {
   local venv=/content/demucs-venv
   cuda_env "$venv" 3.12 2.8.0 torchaudio==2.8.0

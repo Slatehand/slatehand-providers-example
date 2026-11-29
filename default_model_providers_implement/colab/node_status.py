@@ -23,6 +23,7 @@ WEIGHTS = (
     ("Demucs", (STATE / "model-ready/demucs",)),
     ("Whisper", (STATE / "model-ready/whisper",)),
     ("HunyuanVideo-Foley XXL", (STATE / "model-ready/hunyuan_foley",)),
+    ("MOSS-SoundEffect", (STATE / "model-ready/moss_soundeffect",)),
     ("Stable Audio 3", (STATE / "model-ready/stable_audio_3",)),
     ("Hybrid V2", (H3 / "DasiwaMinimaxH3_dasiwaHybridV2_int8.safetensors",)),
     (

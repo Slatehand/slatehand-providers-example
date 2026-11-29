@@ -63,7 +63,7 @@ while ($true) {
             "--host", $ListenAddress,
             "--port", "8791",
             "--state-root", $StateRoot,
-            "--services", "mock,h3_fl2va,h3_ref2va,breeze_tts_2,indextts2,seedvr2_7b_sharp_fp8,stable_audio_3,yue2,qwen_image,hunyuan_foley",
+            "--services", "mock,h3_fl2va,h3_ref2va,breeze_tts_2,indextts2,seedvr2_7b_sharp_fp8,stable_audio_3,yue2,qwen_image,hunyuan_foley,moss_soundeffect",
             "--resource-name", "exclusive_gpu",
             "--auth-token-env", "SLATEHAND_MODEL_SERVICE_TOKEN",
             "--controller-lease-timeout-seconds", "20",

@@ -620,6 +620,28 @@ def stable_audio_3_runner(
     )
 
 
+def moss_soundeffect_runner(
+    record: TaskRecord, cancel: threading.Event, progress: Progress
+) -> RunResult:
+    python = os.environ.get("SLATEHAND_MOSS_SOUNDEFFECT_PYTHON")
+    models = os.environ.get("SLATEHAND_MOSS_SOUNDEFFECT_MODELS")
+    if os.name == "nt" and (not python or not models):
+        root = f"{_wsl_home()}/ai/moss-soundeffect-v2.0"
+        python = python or f"{root}/env/bin/python"
+        models = models or f"{root}/weights"
+    if not python or not models:
+        raise RuntimeError("MOSS-SoundEffect 环境未配置，请检查节点部署。")
+    return _audio_model_runner(
+        record,
+        cancel,
+        progress,
+        module="moss_soundeffect_worker",
+        python=python,
+        wsl_pythonpath=_wsl_path(Path(__file__).resolve().parents[1]),
+        options=["--model-dir", models],
+    )
+
+
 def yue2_runner(record: TaskRecord, cancel: threading.Event, progress: Progress) -> RunResult:
     python = os.environ.get("SLATEHAND_YUE2_PYTHON", "/home/ljx/ai/yue2/.venv/bin/python")
     models = os.environ.get("SLATEHAND_YUE2_MODELS", "/home/ljx/ai/models")
@@ -639,13 +661,7 @@ def hunyuan_foley_runner(
 ) -> RunResult:
     python = os.environ.get("SLATEHAND_FOLEY_PYTHON")
     if python is None and os.name == "nt":
-        distro = os.environ.get("SLATEHAND_WSL_DISTRIBUTION", "Ubuntu")
-        home = subprocess.check_output(
-            ["wsl.exe", "-d", distro, "--exec", "printenv", "HOME"],
-            encoding="utf-8",
-            timeout=30,
-        ).strip()
-        python = f"{home}/miniforge3/envs/hunyuan_foley/bin/python"
+        python = f"{_wsl_home()}/miniforge3/envs/hunyuan_foley/bin/python"
     if not python:
         raise RuntimeError("缺少 SLATEHAND_FOLEY_PYTHON，请检查 XXL 部署。")
     return _audio_model_runner(
@@ -667,6 +683,15 @@ def hunyuan_foley_runner(
             ),
         ],
     )
+
+
+def _wsl_home() -> str:
+    distro = os.environ.get("SLATEHAND_WSL_DISTRIBUTION", "Ubuntu")
+    return subprocess.check_output(
+        ["wsl.exe", "-d", distro, "--exec", "printenv", "HOME"],
+        encoding="utf-8",
+        timeout=30,
+    ).strip()
 
 
 def _audio_model_runner(
