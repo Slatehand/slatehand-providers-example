@@ -184,11 +184,11 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                     self._json(503, {"message": "Whisper 正在转写，请稍后重试。"})
                     return
                 try:
-                    text = transcribe(payload)
+                    result = transcribe(payload)
                 except (RuntimeError, subprocess.TimeoutExpired) as exc:
                     self._json(503, {"message": str(exc)})
                 else:
-                    self._json(200, {"text": text})
+                    self._json(200, result)
                 finally:
                     lock.release()
                 return

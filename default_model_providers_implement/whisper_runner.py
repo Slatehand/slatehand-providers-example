@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -13,8 +14,11 @@ from .strict_json import RequestError, encoded_bytes, object_fields, string
 MAX_WAV_BYTES = 64 * 1024 * 1024
 
 
-def transcribe(payload: Any) -> str:
-    data = object_fields(payload, required={"audio_b64", "language"})
+def transcribe(payload: Any) -> dict[str, Any]:
+    data = object_fields(payload, required={"audio_b64", "language"}, optional={"timestamps"})
+    timed = data.get("timestamps", False)
+    if not isinstance(timed, bool):
+        raise RequestError("timestamps 必须为布尔值。")
     language = string(data["language"], "language", maximum=4)
     if language not in {"auto", "zh", "en"}:
         raise RequestError("Whisper 只支持 auto、zh 或 en。")
@@ -71,8 +75,11 @@ def transcribe(payload: Any) -> str:
                     "-l",
                     language,
                     "-ng",
-                    "-nt",
-                    "-otxt",
+                    *(
+                        ["-oj", "-ml", "42", *(["-sow"] if language == "en" else [])]
+                        if timed
+                        else ["-nt", "-otxt"]
+                    ),
                     "-of",
                     str(output),
                 ],
@@ -80,9 +87,21 @@ def transcribe(payload: Any) -> str:
                 capture_output=True,
                 timeout=480,
             )
+            if timed:
+                result = json.loads(output.with_suffix(".json").read_text(encoding="utf-8"))
+                return {
+                    "segments": [
+                        {
+                            "start": item["offsets"]["from"] / 1000,
+                            "end": item["offsets"]["to"] / 1000,
+                            "text": item["text"],
+                        }
+                        for item in result["transcription"]
+                    ]
+                }
             text = output.with_suffix(".txt").read_text(encoding="utf-8").strip()
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             raise RuntimeError("Colab Whisper 转写失败。") from exc
     if not text or len(text) > 20_000:
         raise RequestError("Whisper 没有返回有效文字。")
-    return text
+    return {"text": text}

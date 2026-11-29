@@ -5,7 +5,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+from core.model_providers.boundary import SpeechSegment
 from core.model_providers.http import UrllibTransport
+from core.model_providers.manifest import Capability, Role
+from core.model_providers.recipe import MediaInput
+from core.model_providers.registry import ProviderRegistry
 from structured_director_fixtures import wav_bytes
 
 from default_model_providers_implement import whisper_runner
@@ -14,6 +18,7 @@ from slatehand_providers.plugins.whisper_asr import (
     WhisperASRProvider,
     WhisperASRRequest,
 )
+from slatehand_providers.plugins.whisper_asr.plugin import plugin_instance
 
 
 class _WhisperStub(BaseHTTPRequestHandler):
@@ -25,7 +30,11 @@ class _WhisperStub(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps({"text": " 你好，Slatehand. "}).encode())
+        if b"verbose_json" in self.__class__.requests[-1]:
+            payload = {"segments": [{"start": 0.2, "end": 1.35, "text": " 你好。 "}]}
+        else:
+            payload = {"text": " 你好，Slatehand. "}
+        self.wfile.write(json.dumps(payload).encode())
 
     def log_message(self, *_args: object) -> None:
         return
@@ -54,6 +63,20 @@ def test_whisper_provider_posts_wav_and_returns_trimmed_text(whisper_stub: str) 
     assert b'name="translate"' in request and b"false" in request
 
 
+def test_whisper_provider_returns_scene_relative_timestamps(whisper_stub: str) -> None:
+    registry = ProviderRegistry()
+    registry.install(plugin_instance(whisper_stub))
+    prepared = registry.prepare_recipe(Capability.SPEECH_RECOGNIZE)
+    request, _ = prepared.request(
+        roles={Role.LANGUAGE: "zh"},
+        media={Role.SOURCE_AUDIO: (MediaInput("audio/wav", wav_bytes()),)},
+    )
+    assert prepared.timed_transcriber()(request) == (SpeechSegment(0.2, 1.35, "你好。"),)
+    wire = _WhisperStub.requests[0]
+    assert b"verbose_json" in wire
+    assert b'name="no_timestamps"\r\n\r\nfalse' in wire
+
+
 def test_colab_whisper_uses_authenticated_model_service(tmp_path: Path, monkeypatch) -> None:
     audio = wav_bytes()
     binary = tmp_path / "whisper-cli"
@@ -70,7 +93,20 @@ def test_colab_whisper_uses_authenticated_model_service(tmp_path: Path, monkeypa
         else:
             assert command[0] == str(binary)
             assert command[command.index("-l") + 1] == "zh"
-            Path(command[-1]).with_suffix(".txt").write_text(" 你好，Colab。 ", encoding="utf-8")
+            output = Path(command[-1])
+            if "-oj" in command:
+                output.with_suffix(".json").write_text(
+                    json.dumps(
+                        {
+                            "transcription": [
+                                {"offsets": {"from": 300, "to": 1200}, "text": " 你好。 "}
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            else:
+                output.with_suffix(".txt").write_text(" 你好，Colab。 ", encoding="utf-8")
         assert kwargs["check"] is True
         return subprocess.CompletedProcess(command, 0)
 
@@ -92,6 +128,16 @@ def test_colab_whisper_uses_authenticated_model_service(tmp_path: Path, monkeypa
             )
             result = provider.transcribe(WhisperASRRequest(audio, "audio/wav", "zh"))
             assert result.text == "你好，Colab。"
+            registry = ProviderRegistry()
+            registry.install(
+                plugin_instance(endpoint, UrllibTransport({"Authorization": f"Bearer {token}"}))
+            )
+            prepared = registry.prepare_recipe(Capability.SPEECH_RECOGNIZE)
+            request, _ = prepared.request(
+                roles={Role.LANGUAGE: "zh"},
+                media={Role.SOURCE_AUDIO: (MediaInput("audio/wav", audio),)},
+            )
+            assert prepared.timed_transcriber()(request) == (SpeechSegment(0.3, 1.2, "你好。"),)
         finally:
             server.shutdown()
             thread.join(timeout=2)

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from core.model_providers.boundary import ModelProviderError
+from core.model_providers.boundary import ModelProviderError, SpeechSegment
 from core.model_providers.http import HttpTransport, require_success
 from core.model_providers.recipe import RecipeRequest
 
@@ -54,6 +54,22 @@ class WhisperASRProvider:
     def execute_recipe(self, request: RecipeRequest) -> WhisperASRResult:
         return self.transcribe(to_request(request))
 
+    def execute_timed_recipe(self, request: RecipeRequest) -> tuple[SpeechSegment, ...]:
+        value = self._infer(to_request(request), timed=True)
+        try:
+            segments = value["segments"]
+            if not isinstance(segments, list) or len(segments) > 10_000:
+                raise ValueError("分段字段不合法。")
+            return tuple(
+                SpeechSegment(item["start"], item["end"], item["text"].strip())
+                for item in segments
+                if item["text"].strip() and item["end"] > item["start"]
+            )
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise ModelProviderError(
+                "invalid_response", "Whisper 未返回有效的字幕时间码。"
+            ) from exc
+
     def __init__(self, endpoint: str, transport: HttpTransport | None = None) -> None:
         self._endpoint = endpoint.rstrip("/")
         self._transport = transport
@@ -61,6 +77,9 @@ class WhisperASRProvider:
     def transcribe(self, request: RecipeRequest | WhisperASRRequest) -> WhisperASRResult:
         if not isinstance(request, WhisperASRRequest):
             request = to_request(request)
+        return _result(self._infer(request, timed=False))
+
+    def _infer(self, request: WhisperASRRequest, *, timed: bool) -> object:
         if self._transport is not None:
             response = self._transport.request(
                 "POST",
@@ -68,11 +87,12 @@ class WhisperASRProvider:
                 json_body={
                     "audio_b64": base64.b64encode(request.audio).decode("ascii"),
                     "language": request.language,
+                    **({"timestamps": True} if timed else {}),
                 },
                 timeout=600.0,
             )
-            return _result(require_success(response, {200}))
-        body, content_type = _multipart_body(request)
+            return require_success(response, {200})
+        body, content_type = _multipart_body(request, timed=timed)
         http_request = Request(
             f"{self._endpoint}/inference",
             data=body,
@@ -107,7 +127,7 @@ class WhisperASRProvider:
             raise ModelProviderError(
                 "invalid_response", "Whisper ASR 返回的 JSON 不合法。"
             ) from exc
-        return _result(value)
+        return value
 
 
 def _result(value: object) -> WhisperASRResult:
@@ -119,7 +139,7 @@ def _result(value: object) -> WhisperASRResult:
         raise ModelProviderError("invalid_response", str(exc)) from exc
 
 
-def _multipart_body(request: WhisperASRRequest) -> tuple[bytes, str]:
+def _multipart_body(request: WhisperASRRequest, *, timed: bool) -> tuple[bytes, str]:
     boundary = "----SlatehandWhisper" + uuid.uuid4().hex
     chunks: list[bytes] = []
 
@@ -142,10 +162,13 @@ def _multipart_body(request: WhisperASRRequest) -> tuple[bytes, str]:
             b"\r\n",
         ]
     )
-    field("response_format", "json")
+    field("response_format", "verbose_json" if timed else "json")
     field("language", request.language)
     field("translate", "false")
-    field("no_timestamps", "true")
+    field("no_timestamps", "false" if timed else "true")
+    if timed:
+        field("max_len", "42")
+        field("split_on_word", "true" if request.language == "en" else "false")
     field("temperature", "0.0")
     chunks.append(f"--{boundary}--\r\n".encode())
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"

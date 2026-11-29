@@ -88,7 +88,7 @@ Colab VM 在 `127.0.0.1:8791` 启动同一个模型服务，启用 H3、Breeze T
 Qwen Image、YuE2、Stable Audio 3、Demucs 与 Whisper。H3 / Qwen Image 共用固定 revision 的 ComfyUI，
 其余 GPU 模型使用各自的 Python 环境，通过 `exclusive_gpu` 串行运行。IndexTTS2.5 是驻留 worker，
 Stable Audio 3 和 YuE2 是一次性 worker，Breeze 在运行首个任务时启动本机 API。Whisper 经已认证的
-`/whisper/transcriptions` 同步接收 WAV 与语言，在 CPU 调用固定的 whisper.cpp CLI。
+`/whisper/transcriptions` 同步接收 WAV 与语言，在 CPU 调用固定的 whisper.cpp CLI。可选 `timestamps=true` 返回带起止时间的语音分段。
 
 `colab/setup.sh` 前台准备 H3 Turbo V2 及共用权重，后台先安装其余能力，再按顺序下载 H3 可选的 Hybrid V2 和
 官方 Pruned BF16。阶段失败时保留已经下载的完整权重，`up` 可继续准备。VM 随节点回收清理本地安装与缓存。
