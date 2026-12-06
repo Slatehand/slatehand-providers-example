@@ -9,6 +9,8 @@
 
 ## 2. Final Prompt Structure
 
+Write the prompt in English by default. Follow the user's language preference when specified. Preserve dialogue, lyrics, and visible scene text verbatim in their original language.
+
 ### 2.1 Part One Is the Instruction
 
 **T2VA** has no image-alignment instruction and begins directly with the three core fields.

@@ -2,7 +2,7 @@
 
 This guide explains how rewrite outputs are organized and written in full-reference mode.
 
-Write all six sections in the user-specified prompt language; when none is specified, choose from context. Fixed field names, relationship markers, labels, and timing syntax remain unchanged. Preserve dialogue, lyrics, and visible scene text verbatim in their original language. English examples below illustrate structure, not a language requirement.
+Write the prose in all six sections in English by default. Follow the user's language preference when specified. Keep field names, relationship markers, labels, and timing syntax unchanged. Preserve dialogue, lyrics, and visible scene text verbatim in their original language.
 
 **Description detail:** Make `detailed_description` as detailed and explicit as possible. For each shot, clearly establish the current composition, subject appearance and position, environment and lighting, actions and state changes, camera movement, current sound, and the points where referenced content actually appears or takes effect. Avoid reducing the description to a plot summary or a list of reference relationships.
 
@@ -214,7 +214,7 @@ This is the main body of a full-reference rewrite. It describes visuals, actions
 
 The basic format follows the Video Prompt Writing Guide (T2VA / I2VA / FL2VA / L2VA):
 
-- Follow the user-specified prompt language; otherwise choose from context. Preserve dialogue, lyrics, and visible text verbatim.
+- Default to English for prompt prose. Follow the user's language preference when specified. Preserve dialogue, lyrics, and visible text verbatim.
 - `[Shot 1]` marks the opening shot and has no timestamp. Later shots use `[Shot N] At MM:SS.mmm, ...` to mark cut times.
 - Write camera movement naturally within the current shot, including movement type, amplitude, and speed when they need to be expressed.
 - Give vocal sources stable `(S1)`, `(S2)`, and subsequent IDs. Write dialogue and lyrics as `<d>[Language] ...</d>`.

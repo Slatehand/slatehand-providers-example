@@ -34,7 +34,7 @@ Read `references/ref-en.txt` for label rules, retention analysis, and complete e
 
 ## Output Rules
 
-- Follow the user-specified prompt language. If none is specified, choose the language from context without imposing a language requirement. Keep format fields, reference labels, relationship markers, and timing syntax unchanged; preserve dialogue, lyrics, and visible scene text verbatim in their original language.
+- Write the prompt in English by default. Follow the user's language preference when specified. Keep format fields, reference labels, relationship markers, and timing syntax unchanged. Preserve dialogue, lyrics, and visible scene text verbatim in their original language.
 - Describe each shot by composition, subjects, environment, actions, camera, sound, and the exact point where referenced content appears.
 - Avoid plot summaries, unresolved reference labels, and timing that does not match the requested duration.
 
@@ -130,7 +130,7 @@ H3 只能输出 24fps 下 17k+5 帧，请求时长会向上取整（例如请求
 
 ## 提交前核对
 
-- 用户本轮明确指定的正文语言优先于历史提示词和示例语言；只保留固定字段、标签、关系标记、时间语法及原文对白。不要因示例是英文而把中文要求输出为英文。
+- 正文默认用英语，用户明确指定语言时按其要求。固定字段、标签、关系标记和时间语法沿用插件格式。对白、歌词和画面内文字保留原文。
 - `actual_provider_inputs.allowed_asset_reference_labels` 只限制实际 Picture/Video/Audio 素材。Ref2VA 的 `<Subject N>` 是从实际素材派生的可见主体，不是新的图片输入；必须在 `subject_definitions` 定义其来源和特征，不能只定义 Picture/Audio 便省略主体。声音映射须指向相应主体/说话者，不能虚构未提供的参考资产。
 - `pictures` 中 `role=described_reference` 的 Picture 是用户显式参考图；按其 `description` 和原标签落实用途，不臆造时间锚点。
 - 无对白时 `audios` 可为空；含对白时，以 `prompt_dialogue[].audio_label` 识别已选 TTS WAV，不假设它们位于列表开头。其他项按 `description` 区分音色与原声复用，不能默认都是角色音色。

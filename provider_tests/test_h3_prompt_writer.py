@@ -8,16 +8,19 @@ from core.director_proposals.schema_gen import ProposalError
 
 from slatehand_providers.plugins.minimax_h3.prompt_codec import parse_h3_prompt_proposal
 from slatehand_providers.plugins.minimax_h3.prompt_context import skill_resources
-from slatehand_providers.plugins.minimax_h3.prompt_contract import H3PromptMode
 
 
 class H3PromptWriterTests(unittest.IsolatedAsyncioTestCase):
-    def test_full_mode_contracts_do_not_override_user_prompt_language(self) -> None:
-        # Real Kimi FL2VA ignored Chinese while embedded references mandated English.
-        for mode in H3PromptMode:
-            with self.subTest(mode=mode):
-                instructions = "\n".join(r["text"] for r in skill_resources())
-                self.assertIn("Follow the user-specified prompt language", instructions)
+    def test_mode_guides_use_english_by_default_and_honor_user_language(self) -> None:
+        resources = {resource["name"]: resource["text"] for resource in skill_resources()}
+        for name in ("SKILL.md", "references/base-en.txt", "references/ref-en.txt"):
+            with self.subTest(resource=name):
+                instructions = resources[name]
+                self.assertIn("in English by default", instructions)
+                self.assertIn("Follow the user's language preference when specified.", instructions)
+                self.assertIn(
+                    "Preserve dialogue, lyrics, and visible scene text verbatim", instructions
+                )
                 for conflict in (
                     "Write rewrite sections in English",
                     "Write all six rewrite sections in English",
@@ -25,6 +28,7 @@ class H3PromptWriterTests(unittest.IsolatedAsyncioTestCase):
                     "natural English",
                     "1–4 English sentences",
                     "1–3 English sentences",
+                    "choose from context",
                 ):
                     self.assertNotIn(conflict, instructions)
 
