@@ -7,5 +7,5 @@ Breeze Voice Clone / Direction 时，`reference_transcript` 才随 Generation �
 
 `manifest.py` 声明槽位与参数，`plugin.py` 提供安装工厂。实现通过 `execute_recipe` 同步返回文字。
 
-Scene 字幕通过同一 recipe 的 `execute_timed_recipe` 请求带时间码的分段。Mac HTTP server 使用
-`verbose_json`，Colab 模型服务通过带 `timestamps=true` 的已认证请求返回秒级起止时间。普通转写继续返回纯文字。
+调用方可通过 `execute_timed_recipe` 请求带时间码的转写分段。Mac HTTP server 使用
+`verbose_json`，Colab 模型服务通过带 `timestamps=true` 的已认证请求返回秒级起止时间。

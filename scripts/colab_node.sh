@@ -81,22 +81,41 @@ stop_background_setup() {
     exit 1"
 }
 
-session_running() { "$COLAB" sessions 2>/dev/null | grep -q "^\[$SESSION\] "; }
+session_running() {
+  local sessions line
+  sessions=$("$COLAB" sessions) || return 2
+  while IFS= read -r line; do
+    if [[ "$line" == "[$SESSION] "* ]]; then return 0; fi
+  done <<< "$sessions"
+  return 1
+}
 
 # 状态面板的行：远端服务、GPU、权重、任务与后台下载，加上本机到 Colab 的隧道（Core 经它提交）。
 panel_rows() {
-  local remote_rows
-  if remote_rows=$(remote "python3 $REMOTE/default_model_providers_implement/colab/node_status.py" 15 2>/dev/null) \
-    && [ -n "$remote_rows" ]; then
-    printf '%s\n' "$remote_rows"
+  local probe remote_rows status
+  probe=$REMOTE/default_model_providers_implement/colab/node_status.py
+  if remote_rows=$(remote "if [ -f $probe ]; then
+    python3 $probe
   else
-    printf '会话\t无法连接（VM 可能已回收；用 %s up 重新开机）\n' "$0"
+    printf '模型服务\\t待部署（运行 colab_node.sh up）\\n'
+  fi" 15 2>/dev/null) \
+    && [ -n "$remote_rows" ]; then
+    printf '会话\t已分配，已连接\n%s\n' "$remote_rows"
+  elif session_running 2>/dev/null; then
+    printf '会话\t已分配，暂未取得远端状态\n'
+  else
+    status=$?
+    if [ "$status" -eq 1 ]; then
+      printf '会话\t未找到（运行 colab_node.sh up）\n'
+    else
+      printf '会话\t查询失败（Colab CLI 无法列出会话）\n'
+    fi
   fi
   local port=${SLATEHAND_COLAB_LOCAL_PORT:-18791}
   if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 3 "http://127.0.0.1:${port}/" || true)" = 401 ]; then
     printf 'Core 连接\t隧道已连通（127.0.0.1:%s → Colab）\n' "$port"
   else
-    printf 'Core 连接\t隧道未连通（Core 未运行，或会话刚开、隧道尚未建立）\n'
+    printf 'Core 连接\t模型服务未响应（本机端口 %s）\n' "$port"
   fi
 }
 
@@ -114,7 +133,14 @@ main() {
         (umask 077 && openssl rand -hex 32 > "$TOKEN")
         echo "已生成 ${TOKEN}。"
       fi
-      if ! session_running; then
+      if session_running; then
+        echo "==> 复用 Colab 会话 ${SESSION}"
+      else
+        status=$?
+        if [ "$status" -ne 1 ]; then
+          echo '无法查询 Colab 会话，开机已中止。' >&2
+          return "$status"
+        fi
         python3 "$REPO/scripts/colab_allocate.py" "$COLAB" "$SESSION" || exit "$?"
       fi
       echo "==> 同步代码与 Token"
@@ -168,9 +194,15 @@ main() {
       done
       ;;
     down)
+      local status
       if session_running; then
         "$COLAB" stop -s "$SESSION"
       else
+        status=$?
+        if [ "$status" -ne 1 ]; then
+          echo '无法查询 Colab 会话，回收已中止。' >&2
+          return "$status"
+        fi
         echo "会话 ${SESSION} 未运行。"
       fi
       ;;

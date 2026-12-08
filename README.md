@@ -174,7 +174,8 @@ Colab G4。异步任务的查询、取消和产物读取仍按句柄回到提交
   可用 `colab sessions` 查看会话。
   检查部署或启动服务时，若 Colab CLI 未返回远程命令结果，`up` 会重连当前会话，最多重试两次。
   `status` 打印一次、`watch` 持续刷新状态面板（`colab/node_status.py` 汇报模型服务、GPU 显存与利用率、各权重
-  是否就绪、任务数与后台下载进度，本机补充 Core 隧道是否连通）；`down` 回收 VM。Core 不启停 VM、不对 Colab 维持租约。
+  是否就绪、任务数与后台下载进度，本机补充 Core 隧道是否连通）。面板单独显示会话分配与模型服务部署状态。
+  `down` 回收 VM。Core 不启停 VM、不对 Colab 维持租约。
   每台 Colab 运行时同时只允许一个 `colab ssh` 连接，Core 运行时由隧道占用，所以脚本的远程命令走 kernel 通道
   （`colab exec`）、文件走 `colab upload`，Core 开着也能开机部署；手工 `colab ssh` 调试需先停 Core。
 - 冷启动先准备 H3 Turbo V2 及共用权重，约 43 GB，随后启动模型服务。后台先准备 Breeze、Qwen Image、
