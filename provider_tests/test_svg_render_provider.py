@@ -48,7 +48,13 @@ def test_svg_render_animates_bound_image_and_recovers_after_restart(tmp_path: Pa
         slot_inputs={"images": (MediaInput("image/png", PNG),)},
     )
     handle = prepared.submit(request)
-    reopened = plugin_instance(tmp_path).recipes[RECIPE_ID]
+    assert handle.plugin_version == 2
+    reopened_registry = ProviderRegistry()
+    instance = plugin_instance(tmp_path)
+    reopened_registry.install(instance)
+    reopened = instance.recipes[RECIPE_ID]
+    assert reopened_registry.resolve_plugin(handle.plugin_id, 1) is reopened
+    assert reopened_registry.resolve_plugin(handle.plugin_id, 2) is reopened
     try:
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
@@ -85,6 +91,7 @@ def test_svg_render_animates_bound_image_and_recovers_after_restart(tmp_path: Pa
             timeout=20,
             check=True,
         )
+        assert b"#dimensions 0: 3840x2160" in verification.stdout
         frames = [
             line.rsplit(b",", 1)[-1]
             for line in verification.stdout.splitlines()

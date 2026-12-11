@@ -25,7 +25,7 @@ from core.model_providers.recipe import RecipeRequest
 PLUGIN_ID = "svg_render"
 IMAGE = "slatehand-svg-render:1"
 ARTIFACT_ID = "video"
-DIMENSIONS = {"16:9": (1280, 720), "9:16": (720, 1280), "2:1": (1440, 720)}
+DIMENSIONS = {"16:9": (3840, 2160), "9:16": (2160, 3840), "2:1": (3840, 1920)}
 _IMAGE_LIMIT = 24 * 1024 * 1024
 _JOB_ID = re.compile(r"[0-9a-f]{32}")
 _ERRORS = {
@@ -38,7 +38,8 @@ _ERRORS = {
 
 class SvgRenderProvider:
     plugin_id = PLUGIN_ID
-    plugin_version = 1
+    plugin_version = 2
+    legacy_plugin_versions = (1,)
 
     def __init__(self, directory: Path):
         self._directory = directory.resolve()
@@ -222,7 +223,7 @@ class SvgRenderProvider:
     def _job(self, handle: ProviderHandle) -> Path:
         if (
             handle.plugin_id != self.plugin_id
-            or handle.plugin_version != self.plugin_version
+            or handle.plugin_version not in (self.plugin_version, *self.legacy_plugin_versions)
             or not _JOB_ID.fullmatch(handle.external_id)
         ):
             raise ValueError("SVG 渲染任务句柄不合法。")

@@ -65,7 +65,7 @@ def _skills():
 
 def plugin_instance(directory: Path) -> PluginInstance:
     return PluginInstance(
-        PluginManifest(PLUGIN_ID, 1, "SVG 动画渲染", (RECIPE,)),
+        PluginManifest(PLUGIN_ID, SvgRenderProvider.plugin_version, "SVG 动画渲染", (RECIPE,)),
         recipes={RECIPE_ID: SvgRenderProvider(directory)},
         prompt_skills=_skills,
     )
