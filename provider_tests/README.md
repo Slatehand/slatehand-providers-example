@@ -40,3 +40,6 @@
 | J1 | 插件包安装后声明声音克隆、语速 0.5–2 与八维情感 −1–1；无 Core 领域或 Web 专用实现。 | `slatehand_providers/plugins/indextts2/` | `test_indextts2_provider.py::test_plugin_loads_playground_vector_form_and_preserves_historical_request`、`::test_narration_uses_new_plugin_without_domain_changes` |
 | J2 | 模型 HTTP 请求体、五种状态、取消、回收、句柄与响应严格校验。 | `slatehand_providers/plugins/indextts2/` | `test_indextts2_provider.py::test_observe_translates_all_phases`、`::test_invalid_observation_is_rejected`、`::test_cancel_artifact_and_handle_boundaries` |
 | J3 | Windows 服务路由、封闭内部请求、63 位 seed 与中英语言映射。 | `default_model_providers_implement/{server.py,request_builders.py,indextts2_worker.py,runners.py}` | `test_indextts2_runtime.py` |
+
+
+- `test_svg_render_provider.py` 校验真实容器渲染、绑定图片、动画帧及重读产物，属于 `slow`；运行机器需有 Docker 和已构建的 SVG 渲染镜像。

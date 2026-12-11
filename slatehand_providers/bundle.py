@@ -33,6 +33,7 @@ from slatehand_providers.plugins.seedvr2_7b_sharp_fp8.plugin import (
 from slatehand_providers.plugins.stable_audio_3.plugin import (
     plugin_instance as stable_audio_3_plugin,
 )
+from slatehand_providers.plugins.svg_render.plugin import plugin_instance as svg_render_plugin
 from slatehand_providers.plugins.whisper_asr.plugin import plugin_instance as whisper_asr_plugin
 from slatehand_providers.plugins.yue2.plugin import plugin_instance as yue2_plugin
 
@@ -69,6 +70,7 @@ def build_bundle(deployment: Deployment, context: BundleContext) -> ProviderBund
         codex_image_plugin(mac),
         agy_image_plugin(mac),
         with_colab(demucs_audio_plugin, mac, local="mac"),
+        svg_render_plugin(context.runtime_directory / "svg-render"),
     ]
     services = []
     if deployment.whisper_endpoint is not None or colab is not None:

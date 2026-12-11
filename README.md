@@ -199,6 +199,19 @@ cd ~/ai/breeze-tts
 
 随后在 `provider.local.env` 设置 `SLATEHAND_BREEZE_ENDPOINT`。音色设计与声音克隆都走 Breeze TTS 2；Clone/Direction 请求必须保存参考音频完整文字稿。Breeze 只在真实任务期间启动，H3 请求进入队列时调度器先释放 Breeze；不应再注册独立的 `Slatehand Breeze TTS 2` 开机任务。
 
+## SVG 程序化渲染
+
+在 Core 所在主机启动 Docker，在本仓库构建一次镜像：
+
+```bash
+docker build -t slatehand-svg-render:1 default_model_providers_implement/svg_render
+```
+
+导演台 Segment 视频卡选择「程序化渲染（SVG）」，填写 SVG、绑定图片并保存，再渲染一个视频候选。
+可用画幅为 16:9、9:16 与 2:1，输出 H.264 MP4、30 fps，时长 0.2 至 30 秒。
+源码用 SMIL 或 CSS 动画，图片由项目 Asset 提供。Bundle 已注册该能力，构建镜像后可直接提交。
+详情见 [SVG 渲染插件](slatehand_providers/plugins/svg_render/README.md)。
+
 ## Whisper ASR 接入
 
 Whisper 插件连接本机 `whisper.cpp` server，为 Breeze Reference Voice 提供中英文自动转写候选。发现

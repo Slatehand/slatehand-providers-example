@@ -37,7 +37,11 @@
   - `yue2/`：YuE2-3B 风格描述 + 歌词生成整首歌，只供 Playground；`skills/yue2-song-writing/` 是改写自官方的写作 Skill，经 Playground `audio_prompt` 交付。
   - `mock/`：测试用 mock 生成。
 
+- `plugins/svg_render/`：SVG recipe、持久渲染句柄、容器调度、产物读取及 Agent 动画写作 Skill。
+
 ## default_model_providers_implement/ — Mac / Windows 模型服务（独立部署，不 import Core）
+
+- `svg_render/`：一次性渲染容器，Chromium 逐帧采样 SVG 动画，FFmpeg 编码 MP4。
 
 - `README.md`：部署、资源调度与各 worker 说明。
 - `server.py`：HTTP 任务服务（submit/observe/cancel/artifact）与 runner 装配；H3 按 `submission_id` 与请求摘要去重，取消提交保存阻止迟到上传的取消记录。

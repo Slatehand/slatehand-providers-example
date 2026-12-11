@@ -123,3 +123,8 @@ Slatehand 独立编写的适配层将参考图写作规则统一到全局 `slate
 模型作者为 JOKER141，权重以原始文件按需下载，仓库分发独立编写的适配代码与提示词指导。
 固定版本 `5979d9fac7937fd2f5204e1613fa508253d856e5`。模型卡列出的许可证为 MiniMax H3 Community License Agreement。
 [上游模型卡、作者示例与使用建议](https://huggingface.co/JOKER141/MiniMax-H3-Weapon-Combat-LoRA/tree/5979d9fac7937fd2f5204e1613fa508253d856e5) · [协议全文](slatehand_providers/plugins/minimax_h3/skills/h3-prompt-writing/LICENSE)
+
+
+## SVG 渲染镜像
+
+镜像在本机通过 Node 与 Debian 包管理器安装 Playwright Core（Apache-2.0）、Chromium、FFmpeg 和 Noto 字体。仓库保存构建配方和 Slatehand 渲染代码。软件包自带的许可证随安装进入镜像。

@@ -57,6 +57,7 @@ def test_full_deployment_installs_plugins_in_priority_order(tmp_path: Path, monk
         "codex_image",
         "agy_image",
         "demucs_audio",
+        "svg_render",
         "breeze_tts2",
         "minimax_h3",
         "seedvr2_7b_sharp_fp8",
@@ -78,6 +79,7 @@ def test_without_token_only_mac_services_are_used(tmp_path: Path, monkeypatch) -
         "codex_image",
         "agy_image",
         "demucs_audio",
+        "svg_render",
     ]
     assert bundle.services == ()
 
