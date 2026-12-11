@@ -208,7 +208,7 @@ docker build -t slatehand-svg-render:1 default_model_providers_implement/svg_ren
 ```
 
 导演台 Segment 视频卡选择「程序化渲染（SVG）」，填写 SVG、绑定图片并保存，再渲染一个视频候选。
-默认以 4K 渲染，16:9 为 3840×2160，9:16 为 2160×3840，2:1 为 3840×1920。
+默认画布为 16:9 的 1280×720、9:16 的 720×1280 或 2:1 的 1440×720。
 输出 H.264 MP4，30 fps，单段时长 0.2 至 30 秒。
 源码用 SMIL 或 CSS 动画，图片由项目 Asset 提供。Bundle 已注册该能力，构建镜像后可直接提交。
 详情见 [SVG 渲染插件](slatehand_providers/plugins/svg_render/README.md)。

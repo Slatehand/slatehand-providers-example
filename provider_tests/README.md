@@ -42,4 +42,4 @@
 | J3 | Windows 服务路由、封闭内部请求、63 位 seed 与中英语言映射。 | `default_model_providers_implement/{server.py,request_builders.py,indextts2_worker.py,runners.py}` | `test_indextts2_runtime.py` |
 
 
-- `test_svg_render_provider.py` 校验真实容器 4K 渲染、绑定图片、动画帧及重读产物，属于 `slow`；运行机器需有 Docker 和已构建的 SVG 渲染镜像。
+- `test_svg_render_provider.py` 校验真实容器的默认输出尺寸、绑定图片、动画帧和历史句柄解析，属于 `slow`；运行机器需有 Docker 和已构建的 SVG 渲染镜像。
