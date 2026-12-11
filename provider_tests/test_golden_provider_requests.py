@@ -219,11 +219,12 @@ def test_project_provider_requests(golden_server: GoldenHttpServer) -> None:
     server = golden_server
     journey = GoldenJourney(server)
     journey.create_project(title="黄金项目")
-    journey.propose_references()
+    journey.seed_reference_fixtures()
     snap = journey.snapshot()
     character_id = snap["reference_library"]["characters"][0]["id"]
     narrator_id = snap["reference_library"]["narrator"]["id"]
     card = f"{journey.resource}/characters/{character_id}"
+    journey.apply_script(scenes=[_drama_scene(character_id), _narration_scene()])
 
     journey.step("character.voice_design")
     journey._post(
@@ -294,9 +295,6 @@ def test_project_provider_requests(golden_server: GoldenHttpServer) -> None:
         f"{card}/looks/{casual}/select-asset",
         {"expected_revision": journey._revision(), "asset_id": reference_upload},
     )
-
-    journey.approve_references()
-    journey.apply_script(scenes=[_drama_scene(character_id), _narration_scene()])
 
     journey.step("narration.tts")
     voice = journey.log.label(wav_bytes("upload:旁白参考音色.wav", 2.0), "upload:旁白参考音色.wav")
