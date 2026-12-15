@@ -61,3 +61,71 @@ def test_generate_accepts_fresh_image_even_if_later_cli_step_fails(tmp_path: Pat
     assert "excludeDefaultComponents: true" in agent
     assert "generate_image" in agent
     assert "run_shell_command" not in agent
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        "{}\n{path}",
+        "  {}\r\n\r\n`{path}`\r\n",
+        "{}\n```\n{path}\n```",
+    ],
+)
+def test_edit_recovers_path_after_empty_object(tmp_path: Path, response: str, monkeypatch) -> None:
+    task = tmp_path / "task"
+    root = tmp_path / "agy output"
+    task.mkdir()
+    root.mkdir()
+    monkeypatch.setenv("SLATEHAND_AGY_OUTPUT_ROOT", str(root))
+    source = task / "input-1.png"
+    Image.new("RGB", (160, 90), "blue").save(source)
+    generated = root / "本次改图.jpg"
+    Image.new("RGB", (160, 90), "red").save(generated)
+    payload = {"response": response.replace("{path}", str(generated))}
+    result = SimpleNamespace(returncode=0, stdout=json.dumps(payload))
+    with patch.object(agy_worker.subprocess, "run", return_value=result) as run:
+        agy_worker.generate(task, "edit", "换成红色", "16:9", [source])
+    run.assert_called_once()
+    with Image.open(task / "output.png") as image:
+        assert image.format == "PNG" and image.size == (160, 90)
+        assert image.getpixel((0, 0))[0] > 240
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        ("{}\n", "绝对路径"),
+        ("{}\n生成图片失败：服务暂时不可用", "未返回"),
+        ("{}\n图片生成失败：`generate_image` 返回服务端 503 错误", "503"),
+        ("{}\nrelative.jpg", "绝对路径"),
+        ("{}\n/one.jpg\n/two.jpg", "绝对路径"),
+    ],
+)
+def test_non_path_response_is_not_used_as_a_filename(tmp_path: Path, response, error) -> None:
+    with pytest.raises(RuntimeError, match=error):
+        agy_worker._result_path({"response": response}, task_dir=tmp_path, started_ns=0)
+
+
+def test_prefixed_path_still_requires_fresh_controlled_file(tmp_path: Path, monkeypatch) -> None:
+    task = tmp_path / "task"
+    root = tmp_path / "output"
+    task.mkdir()
+    root.mkdir()
+    monkeypatch.setenv("SLATEHAND_AGY_OUTPUT_ROOT", str(root))
+    outside = tmp_path / "outside.jpg"
+    outside.touch()
+    link = root / "link.jpg"
+    link.symlink_to(outside)
+    old = root / "old.jpg"
+    old.touch()
+    started = old.stat().st_mtime_ns + 3_000_000_000
+    for path, error in [
+        (link, "受控输出目录"),
+        (old, "新产物"),
+        (root, "图片文件"),
+        (root / "missing.jpg", "图片文件"),
+    ]:
+        with pytest.raises(RuntimeError, match=error):
+            agy_worker._result_path(
+                {"response": f"{{}}\n{path}"}, task_dir=task, started_ns=started
+            )

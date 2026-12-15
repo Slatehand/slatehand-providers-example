@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -68,8 +69,21 @@ def _write_agent(task_dir: Path) -> None:
 def _result_path(payload: Any, *, task_dir: Path, started_ns: int) -> Path:
     if not isinstance(payload, dict) or not isinstance(payload.get("response"), str):
         raise RuntimeError("AGY 没有返回结构化图片结果。")
-    raw = payload["response"].strip().strip("`").strip()
-    source = Path(raw).expanduser().resolve(strict=True)
+    # CLI 可能在最终回复前单独输出一行 {}。只接受唯一的绝对路径，不能把错误正文当文件名。
+    response = payload["response"]
+    lines = [line.strip().strip("`").strip() for line in response.splitlines()]
+    paths = [line for line in lines if line and line != "{}"]
+    if len(paths) != 1 or not Path(paths[0]).is_absolute():
+        status = re.search(r"(?:HTTP|服务端)\s*(429|5[0-9]{2})\b", response)
+        if status:
+            raise RuntimeError(f"AGY 图片服务返回 {status[1]}，未返回图片。")
+        raise RuntimeError("AGY 未返回唯一的图片绝对路径。")
+    try:
+        source = Path(paths[0]).resolve(strict=True)
+    except (OSError, ValueError, RuntimeError):
+        raise RuntimeError("AGY 返回的图片文件不存在或无法访问。") from None
+    if not source.is_file():
+        raise RuntimeError("AGY 返回的路径未指向图片文件。")
     configured = os.environ.get("SLATEHAND_AGY_OUTPUT_ROOT")
     output_root = (
         Path(configured or (Path.home() / ".gemini" / "antigravity-cli" / "brain"))
@@ -127,8 +141,6 @@ def generate(
     except json.JSONDecodeError as exc:
         raise RuntimeError("AGY 返回了无法解析的结果。") from exc
     source = _result_path(payload, task_dir=task_dir, started_ns=started_ns)
-    if result.returncode != 0 and not source.is_file():
-        raise RuntimeError("AGY 图片生成未完成。")
     emit("progress", "正在规范化 AGY 图片。", value=0.8)
     from PIL import Image
 

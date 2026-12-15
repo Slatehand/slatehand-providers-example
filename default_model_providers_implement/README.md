@@ -279,7 +279,7 @@ worker 使用 read-only sandbox 和 ephemeral thread；编辑模式明确要求�
 两种请求都必须声明 `aspect_ratio`，且只接受 `"16:9"`、`"9:16"` 或 `"2:1"`。返回的 `imageGeneration` 输出必须位于任务目录或管理员配置的
 Codex 输出根目录，随后保留原图内最大的精确目标画幅区域并规范化为 PNG，不主动固定或降低像素尺寸。
 
-AGY 路由使用同一严格请求形状和任务生命周期，但由已安装并完成用户认证的 `agy` CLI 执行。worker 为每个任务写入临时 custom agent，只开放 `generate_image` 与 `finish`，排除默认组件，不开放 shell、项目 MCP 或任意文件编辑。AGY 返回路径只接受任务目录或 `SLATEHAND_AGY_OUTPUT_ROOT`（默认原生 AGY brain 目录）中的本轮新文件；图片解码校验后同样裁切为准确画幅并规范化为 PNG。若图片工具已经产出合格文件，但其后的模型响应因容量等原因失败，worker 保留已完成图片，不重复提交生成。
+AGY 路由使用同一严格请求形状和任务生命周期，但由已安装并完成用户认证的 `agy` CLI 执行。worker 为每个任务写入临时 custom agent，只开放 `generate_image` 与 `finish`，排除默认组件，不开放 shell、项目 MCP 或任意文件编辑。worker 会忽略回复中独占一行的 `{}` 和空行，要求剩余内容为唯一的图片绝对路径。只接受任务目录或 `SLATEHAND_AGY_OUTPUT_ROOT`（默认原生 AGY brain 目录）中的本轮新文件；图片解码校验后同样裁切为准确画幅并规范化为 PNG。若图片工具已经产出合格文件，但其后的模型响应因容量等原因失败，worker 保留已完成图片，不重复提交生成。
 
 Mac 启动脚本把本机能力拆成两个调度 lane：`network_image`（`codex_image_generate`、`codex_image_edit`、
 `agy_image_generate`、`agy_image_edit`，4 并发）和 `mac_heavy`（`demucs_audio_separation`，互斥）。
