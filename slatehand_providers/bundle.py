@@ -26,6 +26,7 @@ from slatehand_providers.plugins.moss_soundeffect.plugin import (
     plugin_instance as moss_soundeffect_plugin,
 )
 from slatehand_providers.plugins.nodes import route_plugin
+from slatehand_providers.plugins.openai_image.plugin import plugin_instance as openai_image_plugin
 from slatehand_providers.plugins.qwen_image.plugin import plugin_instance as qwen_image_plugin
 from slatehand_providers.plugins.seedvr2_7b_sharp_fp8.plugin import (
     plugin_instance as seedvr2_plugin,
@@ -72,6 +73,10 @@ def build_bundle(deployment: Deployment, context: BundleContext) -> ProviderBund
         with_colab(demucs_audio_plugin, mac, local="mac"),
         svg_render_plugin(context.runtime_directory / "svg-render"),
     ]
+    if deployment.openai_key:
+        plugins.append(
+            openai_image_plugin(context.runtime_directory / "openai-image", deployment.openai_key)
+        )
     services = []
     if deployment.whisper_endpoint is not None or colab is not None:
         plugins.append(with_colab(whisper_asr_plugin, deployment.whisper_endpoint, local="mac"))

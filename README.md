@@ -83,6 +83,7 @@ bundle 从本目录读取部署配置，全部被 Git 忽略：
 - `provider.local.env`：Windows 节点地址（SSH 别名、Windows 上本仓库路径与监听地址只供 `scripts/windows_node.sh`）、
   Colab 会话名、Mac 端口与 Whisper 等，模板见
   [`provider.local.env.example`](provider.local.env.example)；未知键直接报错，同名进程环境变量优先。
+- `var/secrets/openai-api-key`：可选的 OpenAI API Key，单行纯文本。缺失或为空时不加载 OpenAI 图片插件。
 - `var/secrets/windows-model-service-token`：Windows 服务的 Bearer Token。只有这个文件存在时才接入 Windows 节点。
 - `var/whisper-asr/ggml-large-v3-turbo-q5_0.bin`：本机 Whisper 默认模型。
 
@@ -105,6 +106,15 @@ sequenceDiagram
 ```
 
 `SLATEHAND_AUTOSTART_MAC_PROVIDER=0` 时不安装 LaunchAgent（非 macOS 上始终不安装）。
+
+## OpenAI 图片 API
+
+将 API Key 单独一行写入本仓库的 `var/secrets/openai-api-key`，不加引号、变量名或 Bearer 前缀。
+建议文件权限为 `600`。重启 Core 后，在「Provider 设置」中可分别给生图和改图选择「OpenAI 图片 API」。
+默认仍用 Codex。项目和 Playground 共用模型与画质设置。调用会把提示词和所选图片发送给 OpenAI，按 API 计费。
+
+插件直接调用 [OpenAI Images API](https://developers.openai.com/api/docs/guides/image-generation)，无需启动 Mac 或 GPU 节点。
+输入顺序、画幅、取消与重启行为见 [插件说明](slatehand_providers/plugins/openai_image/README.md)。
 
 ## Mac 节点
 

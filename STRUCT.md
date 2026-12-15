@@ -13,11 +13,12 @@
 ## slatehand_providers/ — Core 侧插件、bundle 与部署服务
 
 - `bundle.py`：`example` bundle：按部署配置安装 Mac、whisper.cpp 与 Windows 节点上的插件，并组装随 Core 启停的服务。
-- `deployment.py`：读取 `provider.local.env`（未知键拒绝、进程环境优先）与 `var/secrets/` 中的 Windows Token。
+- `deployment.py`：读取 `provider.local.env`（未知键拒绝、进程环境优先）与 `var/secrets/` 中的节点 Token 和 OpenAI API Key。
 - `services.py`：随 Core 启停的服务：Mac LaunchAgent 与本机 whisper-server。
 - `colab_tunnel.py`：Colab 模型节点隧道（bundle 服务）：会话在线时经 `colab ssh` 把本机回环端口转发到 VM 模型服务，断开自动重连。
 - `plugins/`：具体模型插件，只 import Provider SDK。每个插件子目录都有 `README.md`（用法与契约）、`provider.py`（请求翻译与 submit/observe/cancel/read_artifact）
   和导出用 `__init__.py`；可绑定的插件另有 `manifest.py`（recipe、槽位、参数、设置）与 `plugin.py`（`plugin_instance` 安装工厂）：
+  - `openai_image/`：OpenAI Images API 生图与改图，插件在本机排队并保存结果。
   - `agy_image/`：AGY 图片生成/编辑。
   - `codex_image/`：Codex 图片生成/编辑；`prompt_lint.py` 返回格式软提示，`skills/codex-image-prompt-writing/` 随包交付模型写作规范。
   - `nodes.py`：多节点插件共用的路由（设置 `node` 选择新提交的节点，异步句柄保留提交节点）。

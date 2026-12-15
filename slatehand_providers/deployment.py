@@ -9,12 +9,13 @@ from __future__ import annotations
 import os
 import shutil
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
 ENV_FILE = "provider.local.env"
 TOKEN_FILE = Path("var/secrets/windows-model-service-token")
+OPENAI_KEY_FILE = Path("var/secrets/openai-api-key")
 COLAB_TOKEN_FILE = Path("var/secrets/colab-model-service-token")
 COLAB_LOCAL_PORT = 18791
 WHISPER_MODEL = Path("var/whisper-asr/ggml-large-v3-turbo-q5_0.bin")
@@ -73,6 +74,7 @@ class Deployment:
     whisper_model: Path | None
     windows: WindowsDeployment | None
     colab: ColabDeployment | None = None
+    openai_key: str | None = field(default=None, repr=False)
 
 
 def read_deployment(directory: Path, environ: Mapping[str, str] = os.environ) -> Deployment:
@@ -101,7 +103,20 @@ def read_deployment(directory: Path, environ: Mapping[str, str] = os.environ) ->
         whisper_model=whisper_model,
         windows=_windows(directory, values),
         colab=_colab(directory, values),
+        openai_key=_openai_key(directory),
     )
+
+
+def _openai_key(directory: Path) -> str | None:
+    path = directory / OPENAI_KEY_FILE
+    if not path.is_file():
+        return None
+    key = path.read_bytes().strip()
+    if not key:
+        return None
+    if not all(33 <= char <= 126 for char in key):
+        raise ValueError(f"{OPENAI_KEY_FILE} 只能填写单行 OpenAI API Key。")
+    return key.decode("ascii")
 
 
 def _windows(directory: Path, values: dict[str, str]) -> WindowsDeployment | None:
