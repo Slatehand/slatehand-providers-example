@@ -171,3 +171,69 @@ def test_base_mode_allows_official_alignment_sentence_but_ref2va_does_not():
     extra = "严格让角色说出参考音频的原始内容。\n\n" + body
     assert any("之前不能有其它文字" in item for item in problems(extra, facts, "minimax_h3.fl2va"))
     assert any("之前不能有其它文字" in item for item in problems("说明。\n" + VALID))
+
+
+def test_first_frame_inside_subject_still_needs_own_definition_even_if_preserved():
+    facts = {**FACTS, "keyframe_roles": {"<Picture 1>": "first_frame"}}
+    body = VALID.replace(
+        "retention_analysis:", "retention_analysis:\n<Picture 1>: fully_preserved - 窗边近景。"
+    )
+    assert problems(body, facts) == [
+        "subject_definitions 缺少首帧 <Picture 1> 的独立定义行。"
+        "以 <Picture 1> 开头写明帧用途、[Shot N] 和时机，不能只在 Subject 中引用。"
+    ]
+    assert any(
+        "独立定义行" in issue for issue in problems("无对白的自由写法", {**facts, "dialogue": []})
+    )
+    fixed = body.replace(
+        "subject_definitions:",
+        "subject_definitions:\n<Picture 1> is the exact first frame of [Shot 1] at 00:00.000.",
+    )
+    assert not problems(fixed, facts)
+    assert any(
+        "00:00.000" in issue for issue in problems(fixed.replace("00:00.000", "00:01.000"), facts)
+    )
+    assert any(
+        "keyframe completion" in issue
+        for issue in problems(fixed.replace("keyframe completion", "reference generation"), facts)
+    )
+
+
+def test_strict_keyframe_checks_shot_beat_and_retention_but_ordinary_reference_is_free():
+    facts = {**FACTS, "keyframe_roles": {"<Picture 2>": "strict_keyframe"}}
+    body = VALID.replace(
+        "subject_definitions:",
+        "subject_definitions:\n<Picture 2> is the strict keyframe of [Shot 1] when she turns.",
+    ).replace(
+        "retention_analysis:", "retention_analysis:\n<Picture 2>: fully_preserved - 转身姿态。"
+    )
+    assert not problems(body, facts)
+    for old, new, expected in [
+        ("when she turns", "", "动作时机"),
+        ("when she turns", "at 00:10.000", "超过"),
+        ("[Shot 1] when", "[Shot 2] when", "指定"),
+        ("fully_preserved - 转身", "partially_preserved - 转身", "fully_preserved"),
+        ("停在 <Picture 2>。\noverall", "停下。\noverall", "detailed_description"),
+    ]:
+        assert any(expected in issue for issue in problems(body.replace(old, new), facts))
+    assert not problems(body.replace("when she turns", "at 00:02.000"), facts)
+    assert not problems(body.replace("when she turns", "，转身的瞬间"), facts)
+
+
+def test_last_frame_is_last_shot_and_uses_output_grid():
+    facts = {**FACTS, "shot_count": 2, "keyframe_roles": {"<Picture 2>": "last_frame"}}
+    body = (
+        VALID.replace(
+            "subject_definitions:",
+            "subject_definitions:\n<Picture 2> 是 [Shot 2] 在 00:05.167 的尾帧。",
+        )
+        .replace(
+            "retention_analysis:", "retention_analysis:\n<Picture 2>: fully_preserved - 结束姿态。"
+        )
+        .replace("镜头缓慢推近", "\n[Shot 2] At 00:04.000, 镜头缓慢推近")
+    )
+    assert not problems(body, facts)
+    assert any("00:05.167" in issue for issue in problems(body.replace("05.167", "05.000"), facts))
+    assert any(
+        "[Shot 2]" in issue for issue in problems(body.replace("[Shot 2] 在", "[Shot 1] 在"), facts)
+    )

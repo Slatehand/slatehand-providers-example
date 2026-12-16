@@ -32,6 +32,36 @@ Ref2VA rewrites use `subject_definitions`, `summary`, `retention_analysis`, `det
 
 Read `references/ref-en.txt` for label rules, retention analysis, and complete examples.
 
+### Ref2VA 逐图声明（每段与会话恢复后都要核对）
+
+按 `actual_provider_inputs.pictures` 的实际标签和用途逐张写。首尾帧和其他图片在模型侧均作为参考输入，选图本身不能锁定构图。以下前三类在 `subject_definitions` 必须各有独立的 `<Picture N>` 行；并入 Subject 或只在后文提及会丢失关键帧身份。
+
+| role | 独立声明与时机 |
+| --- | --- |
+| `exact_first_frame` | exact first frame of [Shot 1] at 00:00.000 |
+| `exact_last_frame` | exact last frame of [Shot N] at MM:SS.mmm，取末镜和输出结束时间 |
+| `strict_keyframe` | strict keyframe of [Shot N]，写明 when 引导的动作时机或段内时间；不用虚构精确秒数 |
+| `described_reference` | 只取造型、地点或道具资料时在 Subject 中引用，不为资料图声明时间 |
+
+每张关键帧在 `retention_analysis` 单独标 `fully_preserved`，在 `detailed_description` 对应 Shot 明写标签与动作衔接。按实图描述景别、裁切、视线、手位和道具接触，角色图只补充当前可见部分，避免为展示全身或画外物品改构图。保存后逐段检查 `prompt_problems`。
+
+混合输入示例（首帧、段内关键帧和造型图，节选）：
+
+```text
+subject_definitions:
+<Picture 1> is the exact first frame of [Shot 1] at 00:00.000, a tight profile with her fingertips resting on the rim.
+<Picture 2> is the strict keyframe of [Shot 1] when the cup reaches her lips, preserving the profile and hand position.
+<Subject 1> is the woman in <Picture 1> and <Picture 2>. Use <Picture 3> only for her visible hair and facial features, ignoring the sheet background and layout.
+summary:
+[keyframe completion + reference generation] <Subject 1> lifts the cup in profile.
+retention_analysis:
+<Picture 1> ([Shot 1] first frame): fully_preserved - crop and fingertips on the rim.
+<Picture 2> ([Shot 1] keyframe): fully_preserved - cup touching lips in profile.
+<Subject 1>: fully_preserved - identity and hairstyle.
+detailed_description:
+[Shot 1] Starting exactly from <Picture 1>, <Subject 1> lifts the cup to match <Picture 2> at lip contact, then takes a sip.
+```
+
 ## Output Rules
 
 - Write the prompt in English by default. Follow the user's language preference when specified. Keep format fields, reference labels, relationship markers, and timing syntax unchanged. Preserve dialogue, lyrics, and visible scene text verbatim in their original language.
@@ -49,7 +79,7 @@ Read `references/ref-en.txt` for label rules, retention analysis, and complete e
 
 先用 `read_media_input` 看过该造型图，再用 `select_reference_image(source="asset", ...)` 或 `save_video_prompt` 的 `recipe_inputs` 绑入 `additional_images`（含对白时通常带 `attach_dialogue_audio: true` 自动合并已选对白 WAV）。其它非角色造型的手工参考（参考视频、手动环境声/音色、额外道具或地点图）以及替换/移除用户已有手动绑定，只在用户本轮明确要求时修改；以工作集 `recipe_inputs` 为起点，无关绑定原样保留。
 
-- `additional_images`：最多 9 张图片，提交前 Core 校验与实际使用的首尾帧合计不超过 9 张（角色造型设定图、同场锚点关键帧或用户显式选择的地点/道具图）；说明写明它定义的主体或环境。绑定角色造型设定图时，**不为该 `<Picture K>` 单独写时间帧定义行**，而是在 `subject_definitions` 的 `<Subject N>` 行内引用它，明确只提取人物面部五官、发型、体型与全身服装造型，**忽略设定图的浅灰背景与多视角排版**（若是首帧局部拉全身，合并两个来源写明：起势局部状态来自首帧 `<Picture 1>`，拉远/转正后露出的面部与全身服装来自 `<Picture K>`）；`summary` 的任务类型包含 `reference generation`（有边界帧时写 `[keyframe completion + reference generation]`，含对白音频再加 `+ audio reuse`）。
+- `additional_images`：最多 9 张图片，提交前 Core 校验与实际使用的首尾帧合计不超过 9 张（角色造型设定图、同场锚点关键帧或用户显式选择的地点/道具图）；段内严格关键帧按上表独立声明。普通资料图说明写明它定义的主体或环境。绑定角色造型设定图时，**不为该 `<Picture K>` 单独写时间帧定义行**，而是在 `subject_definitions` 的 `<Subject N>` 行内引用它，明确只提取人物面部五官、发型、体型与全身服装造型，**忽略设定图的浅灰背景与多视角排版**（若是首帧局部拉全身，合并两个来源写明：起势局部状态来自首帧 `<Picture 1>`，拉远/转正后露出的面部与全身服装来自 `<Picture K>`）；`summary` 的任务类型包含 `reference generation`（有边界帧时写 `[keyframe completion + reference generation]`，含对白音频再加 `+ audio reuse`）。
 - `reference_audios`：最多 3 条 WAV（官方 ComfyUI 节点上限）；对白超过 3 句的 Segment 需拆分，或由用户决定只绑定其中几句。已选对白 TTS 按剧本顺序占用前面的 Audio 标签；其余名额才用于用户显式添加的音色、环境声或原声参考。系统对白音频来自 DialoguePlan，不从角色卡参考音色直接推导。
 - `reference_videos`：最多 3 条 2–15 秒 MP4，只参考画面；说明运镜、节奏或动作用途。
 - 每项说明必填且 Asset 不重复；Ref2VA 可无图片，但五类媒体槽至少一项；保留其它机制参数。

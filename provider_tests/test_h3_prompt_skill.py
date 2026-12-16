@@ -10,6 +10,9 @@ from slatehand_providers.plugins.minimax_h3.prompt_context import skill_resource
 def test_skill_covers_labels_subjects_cut_syntax_and_exclusions():
     skill = next(r["text"] for r in skill_resources() if r["name"] == "SKILL.md")
     assert "allowed_asset_reference_labels" in skill
+    for role in ("exact_first_frame", "exact_last_frame", "strict_keyframe", "described_reference"):
+        assert role in skill
+    assert "独立" in skill and "fully_preserved" in skill
     assert "Subject" in skill and "不是新的图片输入" in skill
     assert "MM:SS.mmm" in skill and "未要求的排除项不自动新增" in skill
 

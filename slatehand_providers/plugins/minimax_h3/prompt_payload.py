@@ -111,7 +111,7 @@ def _actual_provider_inputs(context: H3PromptContext, input_labels=None) -> dict
         elif role == "reference_image":
             value.update(
                 provider_input=f"additional_reference_{index}",
-                role="described_reference",
+                role="strict_keyframe" if item.get("strict_keyframe") else "described_reference",
                 description=item["description"],
                 time_seconds=None,
             )

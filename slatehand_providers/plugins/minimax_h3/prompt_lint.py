@@ -32,7 +32,7 @@ _LANGUAGE = re.compile(r"^\s*\[([A-Za-z][A-Za-z ]*)\]")
 _SPEAKER = re.compile(r"\((S\d+(?:\s*,\s*S\d+)*)\)")
 _ASSET_LABEL = re.compile(r"<(?:Picture|Audio|Video) \d+>")
 _LABEL_LINE = re.compile(r"^\s*(<(?:Subject|Picture|Video|Audio) \d+>)", re.MULTILINE)
-_SHOT = re.compile(r"\[Shot (\d+)\]")
+_SHOT = re.compile(r"\[Shot (\d{1,6})\]")
 _CUT_TIME = re.compile(r"\s*At (\d{2}):(\d{2}\.\d{3})\b")
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 _CONTINUITY = re.compile(r"<scenetrans>|<cutoff>")
@@ -63,7 +63,8 @@ def lint_h3_prompt(recipe_id: str, prompt: str, facts: dict) -> list[str]:
     """返回中文问题列表；空列表表示通过。
 
     ``facts``：``duration_seconds``（请求时长；切镜时间按实际输出时长检查）、
-    ``asset_labels``（实际 Picture/Audio/Video 标签）与
+    ``asset_labels``（实际 Picture/Audio/Video 标签）、``keyframe_roles``（标签到帧用途）、
+    ``shot_count`` 与
     ``dialogue``（``[{speaker, text, audio_label}]``，按剧本顺序；无对白为空列表）。
     """
     ref2va = recipe_id.endswith(".ref2va")
@@ -73,7 +74,7 @@ def lint_h3_prompt(recipe_id: str, prompt: str, facts: dict) -> list[str]:
     problems: list[str] = []
 
     headers = list(_HEADER.finditer(prompt))
-    structured = bool(headers) or bool(dialogue)
+    structured = bool(headers) or bool(dialogue) or (ref2va and bool(facts.get("keyframe_roles")))
     sections: dict[str, tuple[int, int]] = {}
     for index, match in enumerate(headers):
         end = headers[index + 1].start() if index + 1 < len(headers) else len(prompt)
@@ -236,13 +237,13 @@ def lint_h3_prompt(recipe_id: str, prompt: str, facts: dict) -> list[str]:
         problems.append(f"引用了本次提交没有的输入标签：{'、'.join(unknown)}。")
 
     if structured and ref2va:
-        problems.extend(_ref2va_problems(prompt, section_text, dialogue, line_ids))
+        problems.extend(_ref2va_problems(prompt, section_text, dialogue, line_ids, facts))
     if structured:
         problems.extend(_shot_problems(section_text(description), description, facts))
     return problems
 
 
-def _ref2va_problems(prompt, section_text, dialogue, line_ids):
+def _ref2va_problems(prompt, section_text, dialogue, line_ids, facts):
     problems = []
     definitions_text = section_text("subject_definitions")
     retention_text = section_text("retention_analysis")
@@ -268,7 +269,7 @@ def _ref2va_problems(prompt, section_text, dialogue, line_ids):
                 f"retention_analysis 中 {label} 的关系标记必须是 "
                 f"{'、'.join(sorted(allowed))} 之一。"
             )
-    for label in sorted(defined - set(markers)):
+    for label in sorted(defined - set(markers) - set(facts.get("keyframe_roles", {}))):
         problems.append(f"retention_analysis 缺少 {label} 的复用关系行。")
     summary = section_text("summary").strip()
     prefix = re.match(r"\[([^\]]+)\]", summary)
@@ -290,6 +291,11 @@ def _ref2va_problems(prompt, section_text, dialogue, line_ids):
         for line in definitions_text.splitlines()
         if (found := _LABEL_LINE.match(line)) is not None
     }
+    problems.extend(
+        _keyframe_problems(
+            facts, definition_lines, markers, types, section_text("detailed_description")
+        )
+    )
     for index, line in enumerate(dialogue):
         label = line.get("audio_label")
         if not label:
@@ -315,6 +321,72 @@ def _ref2va_problems(prompt, section_text, dialogue, line_ids):
                 f"对白音频 {label} 在目标视频中按原信号放在自己的时间窗内、其余声音另行生成，"
                 "retention_analysis 必须标为 `partially_copy`。"
             )
+    return problems
+
+
+_FRAME_NAMES = {
+    "first_frame": ("首帧", r"\b(?:first|start|opening)[ -]frame\b|首帧|起始帧"),
+    "last_frame": ("尾帧", r"\b(?:last|end|final)[ -]frame\b|尾帧|结束帧"),
+    "strict_keyframe": ("段内严格关键帧", r"\bkey[ -]?frame\b|关键帧"),
+}
+_FRAME_TIME = re.compile(r"(?<!\d)(\d{2,6}):([0-5]\d)\.(\d{3})(?!\d)")
+_BEAT = re.compile(
+    r"\b(?:when|as|before|after|during|upon|at the moment|on the beat)\b"
+    r"|时刻|瞬间|之[前后]|时[，。]|切入|切到",
+    re.I,
+)
+
+
+def _keyframe_problems(facts, definitions, markers, types, description):
+    """按本次提交的标签逐张检查，普通参考图不推断时间。"""
+    roles = facts.get("keyframe_roles", {})
+    if not roles:
+        return []
+    problems = []
+    if "keyframe completion" not in types:
+        problems.append("含关键帧的 summary 任务类型必须包含 keyframe completion。")
+    end_ms = round(h3_output_seconds(facts["duration_seconds"]) * 1000)
+    count = facts.get("shot_count", 1)
+    shots = _SHOT.split(description)
+    bodies = dict(zip(shots[1::2], shots[2::2], strict=True))
+    for label, role in roles.items():
+        name, pattern = _FRAME_NAMES[role]
+        line = definitions.get(label, "")
+        if not line:
+            problems.append(
+                f"subject_definitions 缺少{name} {label} 的独立定义行。"
+                f"以 {label} 开头写明帧用途、[Shot N] 和时机，不能只在 Subject 中引用。"
+            )
+        if markers.get(label) != "fully_preserved":
+            problems.append(f"retention_analysis 的{name} {label} 必须标为 fully_preserved。")
+        if not line:
+            continue
+        if not re.search(pattern, line, re.I):
+            problems.append(f"{label} 定义行必须明确声明为{name}（{role.replace('_', ' ')}）。")
+        shot = _SHOT.search(line)
+        number = int(shot[1]) if shot else 0
+        expected = {"first_frame": 1, "last_frame": count}.get(role)
+        if not 1 <= number <= count or (expected and number != expected):
+            target = f"[Shot {expected}]" if expected else f"[Shot N]（1–{count}）"
+            problems.append(f"{name} {label} 定义行须指定 {target}。")
+        elif label not in bodies.get(str(number), ""):
+            problems.append(
+                f"detailed_description 的 [Shot {number}] 须写明何时复现{name} {label}。"
+            )
+        stamp = _FRAME_TIME.search(line)
+        ms = (int(stamp[1]) * 60 + int(stamp[2])) * 1000 + int(stamp[3]) if stamp else None
+        if role == "strict_keyframe":
+            if ms is None and not _BEAT.search(line):
+                problems.append(f"{label} 定义行须写明动作时机（如 when …）或 MM:SS.mmm 时间。")
+            elif ms is not None and ms > end_ms:
+                problems.append(f"{label} 的时间超过实际输出时长。")
+        else:
+            target_ms = 0 if role == "first_frame" else end_ms
+            if ms != target_ms:
+                minutes, remainder = divmod(target_ms, 60000)
+                problems.append(
+                    f"{name} {label} 定义行的时间应为 {minutes:02d}:{remainder / 1000:06.3f}。"
+                )
     return problems
 
 

@@ -161,3 +161,23 @@ def test_payload_without_scene_lists_single_shot_and_groups_provider_labels() ->
         "<Audio 2>",
         "<Video 1>",
     ]
+
+
+def test_strict_keyframe_is_distinct_from_plain_image_without_fabricated_timestamp():
+    from slatehand_providers.plugins.minimax_h3.prompt_context import format_prompt_workset
+
+    images = tuple(
+        dict(
+            _binding("reference_image", "抬手的瞬间" if index else "造型"),
+            index=index,
+            label=f"<Picture {index + 1}>",
+            strict_keyframe=bool(index),
+        )
+        for index in range(2)
+    )
+    workset = format_prompt_workset(_workset(start=None, end=None, bindings=images))
+    pictures = workset["context"]["actual_provider_inputs"]["pictures"]
+    assert [item["role"] for item in pictures] == ["described_reference", "strict_keyframe"]
+    assert pictures[1]["label"] == "<Picture 2>"
+    assert pictures[1]["description"] == "抬手的瞬间"
+    assert pictures[1]["time_seconds"] is None
