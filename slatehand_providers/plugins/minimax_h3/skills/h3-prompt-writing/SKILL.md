@@ -9,6 +9,12 @@ description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2
 只把这些决定翻译为连续时间过程与官方 H3 格式，不重新导演镜头，不新增角色关系、景别、光源或剧情揭示。
 如果脚本和关键帧不足以确定这些事实，应返回需要上游补充的信息，而不是用提示词自行补齐。
 
+## 所有模式优先用正面描述
+
+**少用负面提示词。** 即使用否定句，点名要排除的人物、物件或声音也可能引入语义污染。先想清观众应该看到、听到什么，再把约束写进对应镜头的构图、动作和声源。修订时直接改写出问题的那句，别在段尾堆排除清单。
+
+例如背后跟拍时，要让女子始终背对镜头，可以写 `The camera follows directly behind her. The back of her head stays centered as she walks.` 若原镜头是固定机位，就写她的朝向与画面中的位置，保留固定机位。
+
 ## Workflow
 
 1. Identify the input mode: T2VA, I2VA, FL2VA, L2VA, or full-reference Ref2VA.
@@ -51,7 +57,7 @@ Read `references/ref-en.txt` for label rules, retention analysis, and complete e
 subject_definitions:
 <Picture 1> is the exact first frame of [Shot 1] at 00:00.000, a tight profile with her fingertips resting on the rim.
 <Picture 2> is the strict keyframe of [Shot 1] when the cup reaches her lips, preserving the profile and hand position.
-<Subject 1> is the woman in <Picture 1> and <Picture 2>. Use <Picture 3> only for her visible hair and facial features, ignoring the sheet background and layout.
+<Subject 1> is the woman in <Picture 1> and <Picture 2>. Her visible hair and facial features match <Picture 3>. The tight profile framing follows <Picture 1>.
 summary:
 [keyframe completion + reference generation] <Subject 1> lifts the cup in profile.
 retention_analysis:
@@ -79,7 +85,7 @@ detailed_description:
 
 先用 `read_media_input` 看过该造型图，再用 `select_reference_image(source="asset", ...)` 或 `save_video_prompt` 的 `recipe_inputs` 绑入 `additional_images`（含对白时通常带 `attach_dialogue_audio: true` 自动合并已选对白 WAV）。其它非角色造型的手工参考（参考视频、手动环境声/音色、额外道具或地点图）以及替换/移除用户已有手动绑定，只在用户本轮明确要求时修改；以工作集 `recipe_inputs` 为起点，无关绑定原样保留。
 
-- `additional_images`：最多 9 张图片，提交前 Core 校验与实际使用的首尾帧合计不超过 9 张（角色造型设定图、同场锚点关键帧或用户显式选择的地点/道具图）；段内严格关键帧按上表独立声明。普通资料图说明写明它定义的主体或环境。绑定角色造型设定图时，**不为该 `<Picture K>` 单独写时间帧定义行**，而是在 `subject_definitions` 的 `<Subject N>` 行内引用它，明确只提取人物面部五官、发型、体型与全身服装造型，**忽略设定图的浅灰背景与多视角排版**（若是首帧局部拉全身，合并两个来源写明：起势局部状态来自首帧 `<Picture 1>`，拉远/转正后露出的面部与全身服装来自 `<Picture K>`）；`summary` 的任务类型包含 `reference generation`（有边界帧时写 `[keyframe completion + reference generation]`，含对白音频再加 `+ audio reuse`）。
+- `additional_images`：最多 9 张图片，提交前 Core 校验与实际使用的首尾帧合计不超过 9 张（角色造型设定图、同场锚点关键帧或用户显式选择的地点/道具图）；段内严格关键帧按上表独立声明。普通资料图说明写明它定义的主体或环境。绑定角色造型设定图时，**不为该 `<Picture K>` 单独写时间帧定义行**，而是在 `subject_definitions` 的 `<Subject N>` 行内引用它，只写从该图采用的可见外观特征，构图和环境沿用本镜。读图时忽略设定图的浅灰背景与多视角排版，正文省去这些词（若是首帧局部拉全身，合并两个来源写明：起势局部状态来自首帧 `<Picture 1>`，拉远/转正后露出的面部与全身服装来自 `<Picture K>`）；`summary` 的任务类型包含 `reference generation`（有边界帧时写 `[keyframe completion + reference generation]`，含对白音频再加 `+ audio reuse`）。
 - `reference_audios`：最多 3 条 WAV（官方 ComfyUI 节点上限）；对白超过 3 句的 Segment 需拆分，或由用户决定只绑定其中几句。已选对白 TTS 按剧本顺序占用前面的 Audio 标签；其余名额才用于用户显式添加的音色、环境声或原声参考。系统对白音频来自 DialoguePlan，不从角色卡参考音色直接推导。
 - `reference_videos`：最多 3 条 2–15 秒 MP4，只参考画面；说明运镜、节奏或动作用途。
 - 每项说明必填且 Asset 不重复；Ref2VA 可无图片，但五类媒体槽至少一项；保留其它机制参数。
@@ -127,10 +133,10 @@ Slatehand 的 Scene 旁白由独立 TTS 音频资产承载，并在 Scene/Final 
 - `<d>...</d>` 只允许承载当前 Segment 明确指定、确实由画面角色表演的剧情对白或演唱；不要把 Scene 旁白伪装成角色对白。
 - `on_screen` 是 Segment 覆盖的全部 Shot 的并集：`true` 表示说话者在段内至少一个 Shot 可见，具体在哪一镜入画按该 Shot 的 `visible_character_names` 落实；`false` 是同一空间内画外角色的剧情对白，不是旁白，按 `references/cinematic-video-prompting.md` 第 5 节写成画外说话者，画面中的听者双唇闭合；`null` 是引用库外的临时说话者（`character_name` 是称呼），是否入画以 Segment `action` 为准。
 - `<d>` 中的台词逐字照抄 `dialogue[].text`，不改写、不纠错、不增删。
-- 没有明确剧情对白时，必须明确写出人物双唇全程闭合、全片无开口、无对白、无画外音配音；这不等于禁止呼吸、喘息或其它非语言拟音。
-- `overall_soundscape` 只描述环境声、动作拟音和非语言人声（例如呼吸、喘息、喊叫的非词语声）；必须根据画面动作和环境写出具体音效，除非用户明确要求全片完全静音，不得写成 `N/A` 或省略音效。末尾的人声声明按 Segment 区分：
-  - `dialogue` 非空：不写任何人声声明（如“除对白外无其它人声”），H3 会把它当台词念出来；
-  - `dialogue` 为空：声明“全片无人类语音，保持纯净环境音”；只有 `scene.driver` 为 `narration` 时再加“预留后期主旁白音频叠加通道”，drama Scene 不写这句。
+- 没有明确剧情对白时，画面中可见的人物双唇保持闭合，用视线、呼吸和手部动作表现反应。空镜只写实际画面。
+- `overall_soundscape` 只描述环境声、动作拟音和非语言人声（例如呼吸、喘息、喊叫的非词语声）；必须根据画面动作和环境写出具体音效，除非用户明确要求全片完全静音，不得写成 `N/A` 或省略音效。按 Segment 处理声音范围：
+  - `dialogue` 非空：不写任何人声声明，避免 H3 将声明念成台词；
+  - `dialogue` 为空：用正面描述限定实际声源，例如 `Only rain tapping on the window and the soft clink of the cup are audible throughout.` 按本镜替换声源，全片静音时用 `N/A`。只有 `scene.driver` 为 `narration` 时再加“预留后期主旁白音频叠加通道”，drama Scene 不写这句。
 - 默认禁止生成非画内背景音乐（BGM、score、audience-only music）：只有 `user_direction` 或 Shot `audio_direction` 明确写出配乐或音乐入点时，才按其写入 `non_diegetic_music`（脚本的 `audio_direction` 来自导演方案或用户的明确要求）；否则 `non_diegetic_music` 必须为 `N/A`，不得从“电影感”、情绪或风格描述推断音乐需求。只有画内角色演奏、收音机、电视或手机播放的音乐才作为画内事件写入 `integrated_multimodal_description`，不等同于 BGM。
 - 不因历史提示词中已有旁白而保留它；历史正文与当前独立旁白架构冲突时，删除视频模型旁白并保留视觉动作和环境声。
 
@@ -155,7 +161,7 @@ H3 只能输出 24fps 下 17k+5 帧，请求时长会向上取整（例如请求
 - `segment.continues_from_previous_segment` / `continues_into_next_segment` 表示相邻 Segment 共享边界 Shot（延续同一镜头）：开头或结尾沿用同一空间、人物状态与光线，不重新建立场景；两者都为 false 时按独立剪辑处理。
 - 同一句台词跨越段内剪辑时用 `<scenetrans>` 连接两侧并写明音频连续；具体写法以官方 guide 为准。
 - 运镜按官方 Motion Type + Amplitude + Speed 写清，节拍与 `duration_seconds` 匹配，结尾落在可剪辑状态。
-- 年代、实体与材质按已确认设定正向锚定；最容易被替换的实体可在正文尾部写与已确认设定一致的排除句，但不得新增用户没有要求的排除项。空泛形容词不得代替可见事实。
+- 用已确认的形制、材质和使用动作表现年代与物件，写清哪些特征从起势保持到落点。
 - 关键帧阶段已决定的景别与空间关系不在视频提示词里重新发明；视频只描述连续变化。
 
 ## 提交前核对
@@ -166,5 +172,5 @@ H3 只能输出 24fps 下 17k+5 帧，请求时长会向上取整（例如请求
 - 无对白时 `audios` 可为空；含对白时，以 `prompt_dialogue[].audio_label` 识别已选 TTS WAV，不假设它们位于列表开头。其他项按 `description` 区分音色与原声复用，不能默认都是角色音色。
 - `videos` 可为空，不得虚构；按 `description` 引用画面用途，不提交音轨。
 - 首尾 Picture 的精确时间取 `pictures[].time_seconds`；无 Picture 时不写图片标签或对齐句。`context.shots` 只有一项时不要写切镜；多项时 `[Shot 1]` 不带切镜时间，后续切镜才用 `[Shot N] At MM:SS.mmm, ...`，切点是按 Shot 设计与总时长估算的软约束，不要求与生成结果逐帧一致。Base 模式沿用对应 guide 的对齐句。
-- 逐项保留用户明确的排除要求（例如无字幕、无水印、无新增角色、无对白或无背景旁白），在最终正文的相关画面/声音字段写清；不能只写在内部分析、工作集或摘要中，也不能用“不改剧情”等泛化表述代替。未要求的排除项不自动新增。
+- 逐项核对用户明确的排除要求，优先在对应画面或声音字段用正面描述等价落实。只有正面描述会丢失约束或用户指定原句时，才在相关位置保留一次简短否定。未要求的排除项不自动新增。对白、歌词和画面文字中的否定照录。
 - 完成以上核对后才提交；保存后重读工作集确认 `prompt_problems` 为空。这些规则不授权改写用户已保存的正文，生成仍直接使用当前已保存提示词。

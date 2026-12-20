@@ -32,16 +32,30 @@ class H3PromptWriterTests(unittest.IsolatedAsyncioTestCase):
                 ):
                     self.assertNotIn(conflict, instructions)
 
+    def test_positive_constraints_in_all_modes_and_shot_guide(self) -> None:
+        resources = {r["name"]: r["text"] for r in skill_resources()}
+        skill = resources["SKILL.md"]
+        guide = resources["references/cinematic-video-prompting.md"]
+        for text in (skill, guide):
+            self.assertIn("正面描述", text)
+            self.assertIn("语义污染", text)
+            self.assertNotIn("正文尾部写与已确认设定一致的排除句", text)
+        self.assertIn("少用负面提示词", skill)
+        self.assertIn("保留一次简短否定", skill)
+        self.assertIn("对白、歌词和画面文字中的否定照录", skill)
+        self.assertNotIn("ignoring the sheet background", skill)
+        self.assertNotIn("写明忽略设定图", guide)
+
     def test_narration_and_voice_declaration_rules(self) -> None:
         # 旁白不能写进视频提示词；人声声明按 Scene driver 与 Segment 对白区分。
         instructions = "\n".join(r["text"] for r in skill_resources())
         for required in (
             "独立 TTS 音频资产承载",
             "绝不把剧本旁白、解说词或 narrator 文本写入",
-            "全片无人类语音，保持纯净环境音",
+            "双唇保持闭合",
+            "用正面描述限定实际声源",
             "预留后期主旁白音频叠加通道",
             "`dialogue` 非空：不写任何人声声明",
-            "H3 会把它当台词念出来",
             "每句台词在全文只出现一次",
             "`retention_analysis` 写 `<Audio N>: partially_copy",
             "没有台词的角色不分配 `(Sx)`",
@@ -52,9 +66,8 @@ class H3PromptWriterTests(unittest.IsolatedAsyncioTestCase):
             "`on_screen` 是 Segment 覆盖的全部 Shot 的并集",
         ):
             self.assertIn(required, instructions)
-        self.assertNotIn(
-            '末尾明确声明："全片无人类语音，保持纯净环境音，预留后期主旁白', instructions
-        )
+        self.assertNotIn("全片无人类语音", instructions)
+        self.assertNotIn("全片无开口、无对白、无画外音配音", instructions)
         # 有对白时的“除上述对白外无其它人类语音”会被 H3 当台词念出（英文正文尤甚），不再要求。
         self.assertNotIn("声明“除上述对白外无其它人类语音”", instructions)
 
