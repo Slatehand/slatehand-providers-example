@@ -50,6 +50,9 @@ def test_h3_defaults_to_ref2va_and_skill_anchors_missing_or_partial_characters()
     for required in (
         "一律优先推荐与使用 `minimax_h3.ref2va`",
         "确实没必要用 Ref2VA",
+        "keyframe_review",
+        "造型图绑定只核对身份",
+        "不虚构 Picture",
         "character_visuals",
         "unanchored_characters",
         "首尾帧只有该角色的局部",
