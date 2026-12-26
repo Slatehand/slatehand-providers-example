@@ -327,6 +327,10 @@ def create_h3_ref2va_comfy_core_runner(runtime_root: Path) -> ResidentProcessRun
     return _create_h3_comfy_core_runner(runtime_root, mode="ref2va")
 
 
+def create_h3_seam_comfy_core_runner(runtime_root: Path) -> ResidentProcessRunner:
+    return _create_h3_comfy_core_runner(runtime_root, mode="seam")
+
+
 def create_qwen_image_comfy_core_runner(runtime_root: Path) -> ResidentProcessRunner:
     """建立无 HTTP/UI 的固定 Comfy Core Qwen Image 子进程；相邻图片任务复用。"""
 
@@ -341,7 +345,7 @@ def create_qwen_image_comfy_core_runner(runtime_root: Path) -> ResidentProcessRu
 
 
 def _create_h3_comfy_core_runner(runtime_root: Path, *, mode: str) -> ResidentProcessRunner:
-    if mode not in {"fl2va", "ref2va"}:
+    if mode not in {"fl2va", "ref2va", "seam"}:
         raise ValueError("Comfy Core H3 mode 不受支持。")
     return _create_comfy_core_runner(
         runtime_root,

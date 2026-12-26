@@ -24,6 +24,7 @@ from .request_builders import (
     prepare_demucs_audio_separation,
     prepare_h3_fl2va,
     prepare_h3_ref2va,
+    prepare_h3_seam,
     prepare_hunyuan_foley,
     prepare_indextts2,
     prepare_mock,
@@ -40,6 +41,7 @@ from .runners import (
     create_breeze_resident_runner,
     create_h3_fl2va_comfy_core_runner,
     create_h3_ref2va_comfy_core_runner,
+    create_h3_seam_comfy_core_runner,
     create_indextts2_resident_runner,
     create_qwen_image_comfy_core_runner,
     create_seedvr2_resident_runner,
@@ -122,6 +124,7 @@ class ModelApiServer(ThreadingHTTPServer):
             "agy_image_edit": agy_runner,
             "h3_fl2va": h3_fl2va_runtime,
             "h3_ref2va": h3_ref2va_runtime,
+            "h3_seam": create_h3_seam_comfy_core_runner(root / "resident-runtimes"),
             "breeze_tts_2": breeze_runtime,
             "indextts2": indextts2_runtime,
             "seedvr2_7b_sharp_fp8": seedvr2_runtime,
@@ -255,6 +258,13 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                         "status_uri": f"/minimax-h3/ref2va/renders/{record.task_id}",
                     },
                 )
+                return
+            if path == "/minimax-h3/seam/repairs":
+                self._require_enabled("h3_seam")
+                record = self.server.manager.submit(
+                    "h3_seam", prepare_h3_seam(self._read_json(maximum=32 * 1024 * 1024))
+                )
+                self._json(202, {"job_token": record.task_id, "queue_position": 1})
                 return
             if path == "/minimax-h3/fl2va/clips":
                 self._require_enabled("h3_fl2va")
@@ -409,6 +419,10 @@ class ModelApiHandler(BaseHTTPRequestHandler):
         if task_id:
             self._cancel(task_id, "yue2")
             return
+        task_id = _match(urlsplit(self.path).path, r"/minimax-h3/seam/repairs/([0-9a-f]{32})/abort")
+        if task_id:
+            self._cancel(task_id, "h3_seam")
+            return
         self._json(404, {"message": "接口不存在。"})
 
     def do_PATCH(self) -> None:  # noqa: N802
@@ -554,6 +568,7 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                 self._codex_status,
             ),
             (r"/minimax-h3/fl2va/clips/([0-9a-f]{32})", "h3_fl2va", self._fl2va_status),
+            (r"/minimax-h3/seam/repairs/([0-9a-f]{32})", "h3_seam", self._fl2va_status),
             (r"/minimax-h3/ref2va/renders/([0-9a-f]{32})", "h3_ref2va", self._ref2va_status),
             (r"/indextts2/speech/([0-9a-f]{32})", "indextts2", self._tts_status),
             (r"/breeze-tts2/speech/([0-9a-f]{32})", "breeze_tts_2", self._tts_status),
@@ -620,6 +635,7 @@ class ModelApiHandler(BaseHTTPRequestHandler):
                 "agy_image_edit",
             ),
             (r"/minimax-h3/fl2va/clips/([0-9a-f]{32})/movie/([0-9a-f]{32})", "h3_fl2va"),
+            (r"/minimax-h3/seam/repairs/([0-9a-f]{32})/movie/([0-9a-f]{32})", "h3_seam"),
             (
                 r"/minimax-h3/ref2va/renders/([0-9a-f]{32})/video/([0-9a-f]{32})",
                 "h3_ref2va",
@@ -1115,6 +1131,7 @@ def main(argv: list[str] | None = None) -> int:
         "agy_image_edit",
         "h3_fl2va",
         "h3_ref2va",
+        "h3_seam",
         "breeze_tts_2",
         "indextts2",
         "seedvr2_7b_sharp_fp8",

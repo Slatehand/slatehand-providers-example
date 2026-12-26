@@ -207,6 +207,53 @@ def prepare_h3_fl2va(payload: Any):
     return prepare
 
 
+def prepare_h3_seam(payload: Any):
+    data = object_fields(payload, required={"window", "aspect_ratio", "seed"})
+    video = object_fields(data["window"], required={"mime", "base64"})
+    if video["mime"] != "video/mp4":
+        raise RequestError("接缝窗口必须是 MP4。")
+    content = encoded_bytes(video["base64"], "window.base64", maximum=24 * 1024 * 1024)
+    if content[4:8] != b"ftyp":
+        raise RequestError("接缝窗口必须是 MP4。")
+    canvases = {"16:9": (864, 480), "9:16": (480, 864), "2:1": (960, 480)}
+    aspect = string(data["aspect_ratio"], "aspect_ratio", maximum=8)
+    if aspect not in canvases:
+        raise RequestError("接缝修复画幅不受支持。")
+    width, height = canvases[aspect]
+    seed = integer(data["seed"], "seed", minimum=0, maximum=2**63 - 1)
+
+    def prepare(record: TaskRecord) -> None:
+        (Path(record.task_dir) / "window.mp4").write_bytes(content)
+        _write_request(
+            record,
+            {
+                "schema": H3_RUNTIME_SCHEMA,
+                "mode": "seam",
+                "prompt": (
+                    "A continuous shot. Continue the subject motion and camera movement "
+                    "with consistent lighting."
+                ),
+                "width": width,
+                "height": height,
+                "duration_seconds": 124 / 24,
+                "seed": seed,
+                "steps": 8,
+                "base_model": "dasiwa_turbo_v2",
+                "cfg": 1.0,
+                "sage_attention": False,
+                "selflift": False,
+                "save_audio": False,
+                "first_image": None,
+                "last_image": None,
+                "additional_images": [],
+                "reference_audios": [],
+                "reference_videos": ["window.mp4"],
+            },
+        )
+
+    return prepare
+
+
 def prepare_h3_ref2va(payload: Any):
     data = object_fields(
         payload,

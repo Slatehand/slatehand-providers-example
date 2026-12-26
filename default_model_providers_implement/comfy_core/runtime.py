@@ -37,7 +37,8 @@ BUILTIN_NODE_FILES = (
 )
 # 唯一允许加载的外部 custom node；不扫描 custom_nodes 目录。
 CUSTOM_NODE_PACKAGES = ("comfyui-SelfLift",)
-REQUIRED_NODE_TYPES = GRAPH_NODE_TYPES - {"LoraLoaderModelOnly"}
+_SEAM_NODE_TYPES = frozenset({"ImageFromBatch", "MiniMaxH3AddGuide"})
+REQUIRED_NODE_TYPES = GRAPH_NODE_TYPES - {"LoraLoaderModelOnly"} - _SEAM_NODE_TYPES
 
 
 def resolve_saved_video(history: Any, output_root: Path) -> Path:
@@ -134,7 +135,7 @@ class _ProgressServer:
 
     def reset(self, request_id: str | None = None, *, mode: str = "fl2va") -> None:
         """清除任务状态，并隔离常驻进程中迟到的旧任务事件。"""
-        if mode not in {"fl2va", "ref2va"}:
+        if mode not in {"fl2va", "ref2va", "seam"}:
             raise ValueError("Comfy Core H3 mode 不受支持。")
         self.client_id = request_id
         self.mode = mode
@@ -375,7 +376,7 @@ class ComfyCoreH3Runtime(ComfyCoreRuntime):
     def run(self, request_id: str, request: Request) -> str:
         """执行一次固定图，返回实际生效参数摘要；产物写到 request.output_path。"""
         if (
-            request.mode not in {"fl2va", "ref2va"}
+            request.mode not in {"fl2va", "ref2va", "seam"}
             or (
                 request.mode == "fl2va"
                 and request.first_image is None
@@ -448,7 +449,20 @@ class ComfyCoreH3Runtime(ComfyCoreRuntime):
             for index, _video in enumerate(request.reference_videos, start=1)
         )
         for video, video_name in zip(request.reference_videos, video_names, strict=True):
-            stage_reference_video(video, staged_dir / video_name)
+            if request.mode == "seam":
+                import av
+
+                with av.open(str(video)) as container:
+                    stream = container.streams.video[0]
+                    if (
+                        stream.average_rate != 24
+                        or (stream.width, stream.height) != (request.width, request.height)
+                        or sum(1 for _ in container.decode(stream)) != 124
+                    ):
+                        raise ValueError("H3 接缝窗口需要目标尺寸的 124 帧 24 FPS 视频。")
+                shutil.copyfile(video, staged_dir / video_name)
+            else:
+                stage_reference_video(video, staged_dir / video_name)
         output_dir = self.output_root / "slatehand"
         output_dir.mkdir(parents=True, exist_ok=True)
         for old in output_dir.glob(f"{request_id}_*.mp4"):
@@ -520,6 +534,13 @@ class ComfyCoreH3Runtime(ComfyCoreRuntime):
             for generated in output_dir.glob(f"{request_id}_*"):
                 if generated.is_file():
                     generated.unlink()
+
+
+class ComfyCoreSeamRuntime(ComfyCoreH3Runtime):
+    BUILTIN_NODE_FILES = (*BUILTIN_NODE_FILES, "nodes_images.py")
+    REQUIRED_NODE_TYPES = (REQUIRED_NODE_TYPES | _SEAM_NODE_TYPES) - {"SelfLiftH3Sampler"}
+    CUSTOM_NODE_PACKAGES = ()
+    PROBE_SAGE_ATTENTION = False
 
 
 def _probe_sage_attention() -> str | None:

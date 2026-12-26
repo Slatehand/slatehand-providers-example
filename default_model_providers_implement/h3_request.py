@@ -14,7 +14,7 @@ from typing import Any
 
 FPS = 24
 SCHEMA = "slatehand_h3_runtime_request_v6"
-MODES = frozenset({"fl2va", "ref2va"})
+MODES = frozenset({"fl2va", "ref2va", "seam"})
 STEPS = frozenset({8, 20})
 # 基础模型 → 固定步数；具体权重文件由 comfy_core.graph 按 mode 选择。
 BASE_MODELS = {"dasiwa_hybrid_v2": 20, "dasiwa_turbo_v2": 8, "official_pruned_bf16": 20}
@@ -143,6 +143,18 @@ def parse_request(path: Path) -> Request:
         raise ValueError("H3 FL2VA 不能携带参考视频。")
     if data["mode"] == "fl2va" and additional_images:
         raise ValueError("H3 FL2VA 不能携带附加参考图。")
+    if data["mode"] == "seam" and (
+        len(reference_videos) != 1
+        or first
+        or last
+        or additional_images
+        or reference_audios
+        or duration != 124 / FPS
+        or data["base_model"] != "dasiwa_turbo_v2"
+        or cfg != 1.0
+        or any(data[flag] for flag in ("save_audio", "sage_attention", "selflift", "weapon_combat"))
+    ):
+        raise ValueError("H3 接缝请求只能使用固定 Turbo 窗口。")
     count = max(5, math.ceil(float(duration) * FPS))
     count += (5 - count) % 17
     return Request(

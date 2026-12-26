@@ -44,7 +44,7 @@ def serve() -> int:
     try:
         os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
         expected_mode = os.environ.get("SLATEHAND_COMFY_CORE_MODE")
-        if expected_mode not in {"fl2va", "ref2va", "qwen_image"}:
+        if expected_mode not in {"fl2va", "ref2va", "seam", "qwen_image"}:
             raise RuntimeError("未配置合法的 SLATEHAND_COMFY_CORE_MODE。")
         report = lambda value, message: _emit("progress", message, value=value)  # noqa: E731
         work_root = _root("SLATEHAND_COMFY_CORE_WORK_ROOT")
@@ -53,9 +53,10 @@ def serve() -> int:
 
             runtime = ComfyCoreQwenImageRuntime(_root("SLATEHAND_COMFYUI_ROOT"), work_root, report)
         else:
-            from .runtime import ComfyCoreH3Runtime
+            from .runtime import ComfyCoreH3Runtime, ComfyCoreSeamRuntime
 
-            runtime = ComfyCoreH3Runtime(_root("SLATEHAND_COMFYUI_ROOT"), work_root, report)
+            runtime_type = ComfyCoreSeamRuntime if expected_mode == "seam" else ComfyCoreH3Runtime
+            runtime = runtime_type(_root("SLATEHAND_COMFYUI_ROOT"), work_root, report)
         runtime.initialize()
         _emit("ready", "最小 Comfy Core 已加载。", value=0.10, runtime_pid=os.getpid())
         for line in sys.stdin:

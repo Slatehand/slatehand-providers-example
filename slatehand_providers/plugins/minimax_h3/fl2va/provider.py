@@ -85,6 +85,7 @@ def to_request(contract: FL2VARequest) -> MiniMaxH3FL2VARequest:
 
 class MiniMaxH3FL2VAProvider:
     plugin_id = "minimax.h3.fl2va"
+    clips_path = "/minimax-h3/fl2va/clips"
     plugin_version = 1
 
     def __init__(self, endpoint: str, transport: HttpTransport | None = None) -> None:
@@ -115,9 +116,7 @@ class MiniMaxH3FL2VAProvider:
             "closing_frame": _encode_image(request.last_frame),
         }
         data = require_success(
-            self._http.request(
-                "POST", f"{self._endpoint}/minimax-h3/fl2va/clips", json_body=payload
-            ),
+            self._http.request("POST", f"{self._endpoint}{self.clips_path}", json_body=payload),
             {202},
         )
         require_keys(data, required={"job_token", "queue_position"})
@@ -129,7 +128,7 @@ class MiniMaxH3FL2VAProvider:
     def observe(self, handle: ProviderHandle) -> GenerationObservation:
         token = self._token(handle)
         data = require_success(
-            self._http.request("GET", f"{self._endpoint}/minimax-h3/fl2va/clips/{quote(token)}"),
+            self._http.request("GET", f"{self._endpoint}{self.clips_path}/{quote(token)}"),
             {200},
         )
         require_keys(
@@ -166,9 +165,7 @@ class MiniMaxH3FL2VAProvider:
     def cancel(self, handle: ProviderHandle) -> GenerationObservation:
         token = self._token(handle)
         require_success(
-            self._http.request(
-                "PUT", f"{self._endpoint}/minimax-h3/fl2va/clips/{quote(token)}/abort"
-            ),
+            self._http.request("PUT", f"{self._endpoint}{self.clips_path}/{quote(token)}/abort"),
             {202, 409},
         )
         return self.observe(handle)
@@ -178,7 +175,7 @@ class MiniMaxH3FL2VAProvider:
         escaped_artifact = quote(artifact_id, safe="")
         response = self._http.request(
             "GET",
-            f"{self._endpoint}/minimax-h3/fl2va/clips/{quote(token)}/movie/{escaped_artifact}",
+            f"{self._endpoint}{self.clips_path}/{quote(token)}/movie/{escaped_artifact}",
         )
         if response.status != 200:
             raise ModelProviderError("artifact_unavailable", "H3 FL2VA 视频不可用。")

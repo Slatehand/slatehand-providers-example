@@ -674,6 +674,7 @@
       ],
       "narration_audio_volume": 1.0,
       "narrations": [],
+      "seam_repairs": [],
       "subtitles": {
         "burn": true,
         "cues": [
@@ -728,6 +729,7 @@
       ],
       "narration_audio_volume": 1.0,
       "narrations": [],
+      "seam_repairs": [],
       "subtitles": {
         "burn": true,
         "cues": [
@@ -782,6 +784,7 @@
           "start_clip_index": 0
         }
       ],
+      "seam_repairs": [],
       "subtitles": {
         "burn": true,
         "cues": [
@@ -836,6 +839,7 @@
           "start_clip_index": 0
         }
       ],
+      "seam_repairs": [],
       "subtitles": {
         "burn": true,
         "cues": [
@@ -890,6 +894,7 @@
       ],
       "narration_audio_volume": 1.0,
       "narrations": [],
+      "seam_repairs": [],
       "transition_seconds": 0.1,
       "video_audio_volume": 1.0
     },
@@ -923,6 +928,7 @@
       ],
       "narration_audio_volume": 1.0,
       "narrations": [],
+      "seam_repairs": [],
       "transition_seconds": 0.1,
       "video_audio_volume": 1.0
     },

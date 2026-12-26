@@ -22,6 +22,7 @@ from slatehand_providers.plugins.demucs_audio.plugin import plugin_instance as d
 from slatehand_providers.plugins.hunyuan_foley.plugin import plugin_instance as hunyuan_foley_plugin
 from slatehand_providers.plugins.indextts2.plugin import plugin_instance as indextts2_plugin
 from slatehand_providers.plugins.minimax_h3.plugin import plugin_instance as minimax_h3_plugin
+from slatehand_providers.plugins.minimax_h3.seam import plugin_instance as h3_seam_plugin
 from slatehand_providers.plugins.moss_soundeffect.plugin import (
     plugin_instance as moss_soundeffect_plugin,
 )
@@ -111,6 +112,8 @@ def build_bundle(deployment: Deployment, context: BundleContext) -> ProviderBund
             with_colab(qwen_image_plugin, endpoint, authorized),
             with_colab(indextts2_plugin, endpoint, authorized),
         ]
+    if windows is not None:
+        plugins.append(h3_seam_plugin(windows.endpoint, authorized))
     if colab is not None:
         services.append(ColabTunnelService(colab))
     if deployment.mac_autostart and sys.platform == "darwin":

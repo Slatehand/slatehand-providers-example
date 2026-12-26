@@ -25,7 +25,7 @@ _HYBRID = _subdir("DasiwaMinimaxH3_dasiwaHybridV2_int8.safetensors")
 _TURBO = _subdir("DasiwaMinimaxH3_dasiwaHybridTurboV2_int8.safetensors")
 DIFFUSION_MODELS = {
     "dasiwa_hybrid_v2": {"fl2va": _HYBRID, "ref2va": _HYBRID},
-    "dasiwa_turbo_v2": {"fl2va": _TURBO, "ref2va": _TURBO},
+    "dasiwa_turbo_v2": {"fl2va": _TURBO, "ref2va": _TURBO, "seam": _TURBO},
     "official_pruned_bf16": {
         "fl2va": _subdir("minimax_h3_fl2va_pruned_bf16.safetensors"),
         "ref2va": _subdir("minimax_h3_ref2va_pruned_bf16.safetensors"),
@@ -68,6 +68,8 @@ GRAPH_NODE_TYPES = frozenset(
         "LoadVideo",
         "LoraLoaderModelOnly",
         "MiniMaxH3ImageToVideo",
+        "MiniMaxH3AddGuide",
+        "ImageFromBatch",
         "MiniMaxH3ReferenceToVideo",
         "ModelAttentionBackend",
         "RandomNoise",
@@ -104,12 +106,27 @@ class H3GraphInputs:
     weapon_combat: bool = False
 
     def __post_init__(self) -> None:
-        if self.mode not in {"fl2va", "ref2va"}:
+        if self.mode not in {"fl2va", "ref2va", "seam"}:
             raise ValueError("H3 mode 只允许 fl2va 或 ref2va。")
         if self.steps not in {20, 8}:
             raise ValueError("H3 steps 只允许 20 或 8。")
         if self.base_model not in DIFFUSION_MODELS:
             raise ValueError("H3 基础模型不受支持。")
+        if self.mode == "seam" and (
+            len(self.reference_videos) != 1
+            or self.first_image
+            or self.last_image
+            or self.additional_images
+            or self.reference_audios
+            or self.frame_count != 124
+            or self.base_model != "dasiwa_turbo_v2"
+            or self.steps != 8
+            or self.selflift
+            or self.sage_attention
+            or self.include_audio
+            or self.weapon_combat
+        ):
+            raise ValueError("H3 seam 只允许固定窗口与 Turbo 单阶段采样。")
         if self.mode == "fl2va" and self.first_image is None and self.last_image is None:
             raise ValueError("H3 FL2VA workflow 至少需要一个时间锚点。")
         if self.mode == "ref2va" and not any(
@@ -215,7 +232,7 @@ def build_h3_workflow(inputs: H3GraphInputs) -> dict[str, Any]:
         workflow["4"]["inputs"]["model"] = ["60", 0]
     if inputs.mode == "ref2va" or inputs.include_audio:
         workflow["16"] = {"class_type": "VAELoader", "inputs": {"vae_name": AUDIO_VAE}}
-    if inputs.mode == "fl2va":
+    if inputs.mode in {"fl2va", "seam"}:
         _add_fl2va_conditioning(workflow, inputs)
     else:
         _add_ref2va_conditioning(workflow, inputs)
@@ -251,6 +268,8 @@ def build_h3_workflow(inputs: H3GraphInputs) -> dict[str, Any]:
                 "latent_image": ["7", 1],
             },
         }
+    if inputs.mode == "seam":
+        _add_seam_guides(workflow, inputs.reference_videos[0])
     if inputs.include_audio:
         workflow["17"] = {
             "class_type": "VAEDecodeAudio",
@@ -259,6 +278,27 @@ def build_h3_workflow(inputs: H3GraphInputs) -> dict[str, Any]:
         workflow["15"]["inputs"]["audio"] = ["17", 0]
     validate_workflow(workflow)
     return workflow
+
+
+def _add_seam_guides(workflow: dict[str, Any], window: str) -> None:
+    workflow["71"] = {"class_type": "LoadVideo", "inputs": {"file": window}}
+    workflow["72"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["71", 0]}}
+    for image_id, guide_id, previous, frame in (("73", "74", "7", 0), ("75", "76", "74", 68)):
+        workflow[image_id] = {
+            "class_type": "ImageFromBatch",
+            "inputs": {"image": ["72", 0], "batch_index": frame, "length": 56},
+        }
+        workflow[guide_id] = {
+            "class_type": "MiniMaxH3AddGuide",
+            "inputs": {
+                "positive": [previous, 0],
+                "vae": ["6", 0],
+                "latent": ["7", 1],
+                "image": [image_id, 0],
+                "frame_idx": frame,
+            },
+        }
+    workflow["8"]["inputs"]["conditioning"] = ["76", 0]
 
 
 def _add_fl2va_conditioning(workflow: dict[str, Any], inputs: H3GraphInputs) -> None:

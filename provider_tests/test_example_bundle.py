@@ -67,6 +67,7 @@ def test_full_deployment_installs_plugins_in_priority_order(tmp_path: Path, monk
         "hunyuan_foley",
         "qwen_image",
         "indextts2",
+        "minimax_h3_seam",
     ]
     # Windows 节点的启停与心跳由工作区脚本手动管理，Core 只装插件。
     assert [type(service) for service in bundle.services] == [MacProviderService]
